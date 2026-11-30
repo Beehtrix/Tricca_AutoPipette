@@ -71,6 +71,8 @@ _BUILDER_TO_COMMAND: dict[str, str] = {
     "unload_locations": "unload_locations",
     "reset_tips": "reset_tips",
     "reset_tips_all": "reset_tips_all",
+    "disable_tipbox": "disable_tipbox",
+    "enable_tipbox": "enable_tipbox",
     "set_tips": "set_tips",
     "tips": "tips",
     "wait": "wait",

@@ -1028,7 +1028,7 @@ async def disable_tipbox(req: TipsToggleRequest) -> CommandResultResponse:
     Use this when a tipbox is not physically present in the deck.
     """
     return await _dispatch_control_request(
-        _control_requests.disable_tipbox(req.name)
+        _control_requests.disable_tipbox(ResetTipsArgs(name=req.name))
     )
 
 
@@ -1036,7 +1036,7 @@ async def disable_tipbox(req: TipsToggleRequest) -> CommandResultResponse:
 async def enable_tipbox(req: TipsToggleRequest) -> CommandResultResponse:
     """Restore a previously disabled tipbox to the draw pool."""
     return await _dispatch_control_request(
-        _control_requests.enable_tipbox(req.name)
+        _control_requests.enable_tipbox(ResetTipsArgs(name=req.name))
     )
 
 

@@ -169,19 +169,21 @@ _COMMANDS: list[_CommandDoc] = [
             "activate it -- follow with switch_liquid."
         ),
     ),
+    _CommandDoc("load_pipette", parser=TAPCmdParsers.parser_load_pipette),
     # -- Configuration & locations --------------------------------------------
     _CommandDoc("set", parser=TAPCmdParsers.parser_set),
     _CommandDoc(
-+        "select_setup",
-+        manual_usage=(
-+            "Usage: select_setup <filename>\n\n"
-+            "Select a local system setup for this protocol. The setup replaces "
-+            "the deck and requires 'init' before movement."
-+        ),
-+    ),
+        "select_setup",
+        manual_usage=(
+            "Usage: select_setup <filename>\n\n"
+            "Select a local system setup for this protocol. The setup replaces "
+            "the deck and requires 'init' before movement."
+        ),
+    ),
     _CommandDoc("coor", parser=TAPCmdParsers.parser_coor),
     _CommandDoc("plate", parser=TAPCmdParsers.parser_plate),
     _CommandDoc("reset_plate", parser=TAPCmdParsers.parser_reset_plate),
+    _CommandDoc("reset_dip", parser=TAPCmdParsers.parser_reset_dip),
     _CommandDoc(
         "reset_plates",
         manual_usage=(
@@ -208,6 +210,8 @@ _COMMANDS: list[_CommandDoc] = [
         ),
     ),
     _CommandDoc("reset_tips", parser=TAPCmdParsers.parser_reset_tips),
+    _CommandDoc("disable_tipbox", parser=TAPCmdParsers.parser_disable_tipbox),
+    _CommandDoc("enable_tipbox", parser=TAPCmdParsers.parser_enable_tipbox),
     _CommandDoc(
         "reset_tips_all",
         manual_usage=("Usage: reset_tips_all\n\nMark every configured tipbox as full."),

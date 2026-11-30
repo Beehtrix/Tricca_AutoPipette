@@ -62,7 +62,7 @@ class TestFindingsShape:
         result = service.validate_protocol("normal.pipette")
 
         assert result.ok is True
-        assert result.data == {"findings": []}
+        assert result.data == {"findings": [], "tip_counts": {}}
 
     def test_missing_file_raises_file_not_found(
         self, service: AutoPipetteService
@@ -81,7 +81,7 @@ class TestUnhomedMachine:
         result = service.validate_protocol("unhomed.pipette")
 
         assert result.ok is True
-        assert result.data == {"findings": []}
+        assert result.data == {"findings": [], "tip_counts": {}}
 
 
 class TestCatchAndContinue:

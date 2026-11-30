@@ -167,6 +167,8 @@ _BUILDER_CALLS: list[tuple[str, tuple[Any, ...]]] = [
     # what this test asserts is *not* an unrecognized-method error.
     ("reset_tips", (ResetTipsArgs(name="tipbox"),)),
     ("reset_tips_all", ()),
+    ("disable_tipbox", (ResetTipsArgs(name="tipbox"),)),
+    ("enable_tipbox", (ResetTipsArgs(name="tipbox"),)),
     ("set_tips", (SetTipsArgs(name="tipbox", ranges=["A1"]),)),
     ("tips", (TipsArgs(),)),
     ("wait", (WaitArgs(ms=1.0),)),

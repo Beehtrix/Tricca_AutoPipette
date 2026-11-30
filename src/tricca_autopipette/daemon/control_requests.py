@@ -417,13 +417,27 @@ class ControlRequests(JsonRpcRequestBuilder):
         """
         return self.gen_request("config.set_tips", dataclasses.asdict(args))
 
-    def disable_tipbox(self, name: str) -> dict[str, Any]:
-        """Build a request to disable a tipbox (remove from draw pool)."""
-        return self.gen_request("config.disable_tipbox", dataclasses.asdict(ResetTipsArgs(name=name)))
+    def disable_tipbox(self, args: ResetTipsArgs) -> dict[str, Any]:
+        """Build a request to take a tipbox out of the tip draw pool.
 
-    def enable_tipbox(self, name: str) -> dict[str, Any]:
-        """Build a request to re-enable a disabled tipbox."""
-        return self.gen_request("config.enable_tipbox", dataclasses.asdict(ResetTipsArgs(name=name)))
+        Args:
+            args: Name of the tipbox to disable. Its tip state is kept.
+
+        Returns:
+            Request to disable the tipbox.
+        """
+        return self.gen_request("config.disable_tipbox", dataclasses.asdict(args))
+
+    def enable_tipbox(self, args: ResetTipsArgs) -> dict[str, Any]:
+        """Build a request to return a disabled tipbox to the draw pool.
+
+        Args:
+            args: Name of the tipbox to enable.
+
+        Returns:
+            Request to enable the tipbox.
+        """
+        return self.gen_request("config.enable_tipbox", dataclasses.asdict(args))
 
     def tips(self, args: TipsArgs) -> dict[str, Any]:
         """Build a request for tip availability per box.

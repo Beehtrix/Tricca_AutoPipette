@@ -32,9 +32,13 @@ from autopipette_kiosk.main import app
 #   see CLAUDE.md's "Client parity rule" paragraph -- not a gap to close.
 # "/status": serves locally-cached state that arrived via a Moonraker
 #   notification push; no RPC round-trip needed to re-fetch it.
+# "/protocol_info": reads one protocol file's leading comment block from the
+#   same kiosk-side protocols directory "/protocols" globs. It never touches
+#   daemon state (tip counts come from the real "/validate" RPC), so like
+#   "/protocols" it has no RPC behind it by design.
 # The `/ws/status` websocket route is excluded separately below, since it's
 # an `APIWebSocketRoute`, not an `APIRoute` -- it never matches this filter.
-_EXEMPT_PATHS = frozenset({"/", "/protocols", "/status"})
+_EXEMPT_PATHS = frozenset({"/", "/protocols", "/protocol_info", "/status"})
 
 
 def _checked_routes() -> list[APIRoute]:

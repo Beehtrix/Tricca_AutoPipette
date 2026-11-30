@@ -291,6 +291,21 @@ Usage: load_liquid <filename>
 Load a new liquid profile from config/liquids/. Does not activate it -- follow with switch_liquid.
 ```
 
+### `load_pipette`
+
+```
+Usage: load_pipette [-h] filename
+
+Swap the active pipette mid-protocol. Invalidates homing — a home command must
+follow before any movement.
+
+Positional Arguments:
+  filename    Pipette config file under config/pipettes/
+
+Options:
+  -h, --help  show this help message and exit
+```
+
 ### `set`
 
 ```
@@ -304,6 +319,14 @@ Positional Arguments:
 
 Options:
   -h, --help  show this help message and exit
+```
+
+### `select_setup`
+
+```
+Usage: select_setup <filename>
+
+Select a local system setup for this protocol. The setup replaces the deck and requires 'init' before movement.
 ```
 
 ### `coor`
@@ -367,6 +390,20 @@ Reset a plate's current position to the origin well.
 
 Positional Arguments:
   name        Plate name
+
+Options:
+  -h, --help  show this help message and exit
+```
+
+### `reset_dip`
+
+```
+Usage: reset_dip [-h] name
+
+Reset a singleton well's cylinder dip tracker to dip_top.
+
+Positional Arguments:
+  name        Singleton well location name
 
 Options:
   -h, --help  show this help message and exit
@@ -446,6 +483,34 @@ Save the current deck to the local config root's locations/, atomically; file-lo
 Usage: reset_tips [-h] name
 
 Mark a tipbox as full, after physically reloading it.
+
+Positional Arguments:
+  name        Tipbox location name
+
+Options:
+  -h, --help  show this help message and exit
+```
+
+### `disable_tipbox`
+
+```
+Usage: disable_tipbox [-h] name
+
+Remove a tipbox from the tip draw pool.
+
+Positional Arguments:
+  name        Tipbox location name
+
+Options:
+  -h, --help  show this help message and exit
+```
+
+### `enable_tipbox`
+
+```
+Usage: enable_tipbox [-h] name
+
+Restore a tipbox to the tip draw pool.
 
 Positional Arguments:
   name        Tipbox location name
