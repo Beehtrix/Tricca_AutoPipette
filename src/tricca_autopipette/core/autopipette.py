@@ -1679,9 +1679,11 @@ class AutoPipette:
             dest_col: Column index for plate wells, or None for next well.
             volume: Volume to dispense, or None for all.
             wiggle: If True, shake tip to dislodge residual droplets.
-            purge_air_gap_ul: Reserved for future use; currently unused since
-                the post-air gap at the tip orifice exits naturally with the
-                liquid as the plunger advances.
+            purge_air_gap_ul: Air cushion at the tip orifice (the post-aspirate
+                gap) to push out BEFORE metering the liquid, in μL. It leaves
+                first, so without this the well receives `volume` minus this
+                much liquid. Ignored when `volume` is None, since that path
+                empties the tip anyway.
             redraw_post_air_gap_ul: Air to re-draw after returning from the
                 well (μL), restoring the anti-drip seal at the tip orifice
                 before moving to the next destination. Only meaningful for
@@ -2131,17 +2133,19 @@ class AutoPipette:
 
         # Tip contents top→bottom: [pre-air] [liquid] [post-air] [tip orifice]
         #
-        # post-air is at the bottom — it goes into the well first on each
-        # dispense (tiny air bubble, fine). After each intermediate dispense
-        # re-draw a fresh post-air gap before moving to the next well so
-        # dripping is prevented in transit.
+        # The plunger displaces from the bottom of the tip upward, so the
+        # post-air leaves FIRST: the first dispense has to push
+        # `applied_post_air` of air out before any liquid moves, or that
+        # well is short by exactly that amount (and the last well gets the
+        # surplus on blowout). Later splits start on liquid, so they purge
+        # nothing.
         #
-        # pre-air sits above the liquid and is pushed through last — it clears
-        # any residual liquid from the tip on the final dispense, handled by
-        # clear_syringe() / empty_tip_to_waste() after the loop.
+        # The pre-air sits above the liquid and is pushed through last: the
+        # final dispense's clear_syringe() blows out residual liquid with it.
         #
-        # purge_air_gap_ul is not needed here: the post-air goes into the well
-        # naturally as the plunger pushes down — no pre-purge required.
+        # No post-air is redrawn between splits (see dispense_volume's
+        # redraw_post_air_gap_ul): redrawing would require purging it again
+        # on every following split to stay exact.
         n_splits = len(resolved)
         total_split_vol = sum(s.vol_ul for s in splits)
         no_leftover = (vol_ul - total_split_vol) <= PhysicalConstants.VOLUME_TOLERANCE_UL
@@ -2160,7 +2164,8 @@ class AutoPipette:
                 dest_col=dest_col,
                 volume=split.vol_ul,
                 wiggle=wiggle,
-                purge_air_gap_ul=0.0,  # post-air exits naturally with the liquid
+                # Only the first dispense meets the post-air cushion.
+                purge_air_gap_ul=applied_post_air if index == 0 else 0.0,
                 # No post-air redraw between splits: redrawing would pull from
                 # the remaining liquid volume, under-delivering to each well.
                 # The pre-air at the top of the tip prevents dripping in transit.

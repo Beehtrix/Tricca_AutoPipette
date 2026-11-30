@@ -184,23 +184,76 @@ def _move_distances(gcode: list[str]) -> list[float]:
 
 
 class TestDispense:
-    def test_records_the_travel_the_dispense_move_commanded(
-        self, svc: AutoPipetteService
-    ) -> None:
+    def _run(
+        self,
+        svc: AutoPipetteService,
+        gaps: tuple[float, float] | None = None,
+    ) -> tuple[dict, list[float]]:
+        """Dispense point 1 of [40, 80]; return its data and every MOVE."""
         _start(svc, [40.0, 80.0])
-        with patch.object(svc, "output_gcode") as output:
+        ap = svc._autopipette
+        resolved = (*(gaps or (0.0, 0.0)), 0, 10.0)
+        with (
+            patch.object(ap, "resolve_technique", return_value=resolved),
+            patch.object(svc, "output_gcode") as output,
+        ):
             result = svc.calibrate_dispense()
         emitted: list[str] = [line for c in output.call_args_list for line in c.args[0]]
-
         assert result.ok, result.message
         assert result.data is not None
-        point = result.data["points"][0]
-        # The dispense is the last plunger MOVE; the calibration pairs the
-        # weighed volume with exactly that travel, not with the 40 uL asked.
-        assert point["travel_mm"] == pytest.approx(abs(_move_distances(emitted)[-1]))
+        return result.data, [abs(d) for d in _move_distances(emitted)]
+
+    def test_records_the_travel_of_the_liquid_draw(
+        self, svc: AutoPipetteService
+    ) -> None:
+        data, moves = self._run(svc)
+        vc = svc._autopipette.volume_converter
+
+        point = data["points"][0]
+        # The blowout runs the plunger to the endstop, so the delivered volume
+        # is set by the draw: the curve point pairs the weighed volume with the
+        # travel that drew the 40 uL, not with the dispense or blowout move.
+        assert point["travel_mm"] == pytest.approx(vc.vol_to_mm(40.0))
+        assert any(m == pytest.approx(vc.vol_to_mm(40.0)) for m in moves)
         assert point["target_ul"] == 40.0  # ruff:ignore[float-equality-comparison]
-        assert result.data["step"] == "record"
-        assert result.data["index"] == 0
+        assert data["step"] == "record"
+        assert data["index"] == 0
+
+    def test_runs_the_normal_technique_with_air_gaps_and_blowout(
+        self, svc: AutoPipetteService
+    ) -> None:
+        data, moves = self._run(svc, gaps=(10.0, 4.0))
+        vc = svc._autopipette.volume_converter
+
+        # Both gaps are drawn, then the whole contents (liquid + both gaps)
+        # leave in one dispense, exactly as pipette() does a full transfer.
+        for expected in (vc.vol_to_mm(10.0), vc.vol_to_mm(4.0), vc.vol_to_mm(54.0)):
+            assert any(m == pytest.approx(expected) for m in moves), expected
+        # A blowout to the endstop follows the dispense.
+        assert moves[-1] > vc.vol_to_mm(54.0)
+        # The recorded travel is still the liquid draw alone.
+        assert data["points"][0]["travel_mm"] == pytest.approx(vc.vol_to_mm(40.0))
+
+    def test_gaps_are_fitted_to_capacity_like_a_real_transfer(
+        self, svc: AutoPipetteService
+    ) -> None:
+        ap = svc._autopipette
+        usable = ap.usable_capacity_ul()
+        _start(svc, [usable - 5.0, usable - 1.0])
+        with (
+            patch.object(
+                ap, "resolve_technique", return_value=(30.0, 20.0, 0, 10.0)
+            ),
+            patch.object(svc, "output_gcode"),
+            patch.object(
+                ap, "dispense_volume", wraps=ap.dispense_volume
+            ) as spy_dispense,
+        ):
+            result = svc.calibrate_dispense()
+
+        assert result.ok, result.message
+        # Only 5 uL of headroom: post-air (the anti-drip cushion) wins it.
+        assert spy_dispense.call_args.kwargs["volume"] == pytest.approx(usable)
 
 
 class TestRecord:

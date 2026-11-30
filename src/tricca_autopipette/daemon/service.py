@@ -3388,10 +3388,18 @@ class AutoPipetteService:
     def calibrate_dispense(self) -> CommandResult:
         """Aspirate the next target volume of water and dispense it all.
 
-        Uses the ordinary `AutoPipette.aspirate_volume`/`dispense_volume`
-        motion with no air gaps, so the metered dispense's plunger travel is
-        the whole story; that travel (`AutoPipette.last_syringe_travel_mm`)
-        is what gets recorded, not the target volume.
+        Runs the same technique `AutoPipette.pipette` uses for a full
+        transfer: the active pipette's pre/post air gaps (fitted to
+        capacity, as a real run does), one dispense of the whole tip
+        contents (liquid plus both gaps), then the blowout to the endstop.
+        The weighed mass is therefore everything the vessel gained from that
+        cycle, blowout included.
+
+        The blowout always runs the plunger to the endstop, so the delivered
+        volume is set by how much liquid the *aspirate* drew, not by the
+        dispense move. The curve point therefore pairs the weighed volume
+        with the travel of the liquid draw (``vol_to_mm(target)``), which is
+        the same quantity the old curve used to draw it.
 
         Returns:
             Result with the session in ``data``, or ``ok=False`` if it's not
@@ -3409,17 +3417,29 @@ class AutoPipetteService:
                 "Need a clean, empty tip on to dispense ('next_tip').", ok=False
             )
         target = session.targets_ul[session.index]
+        # Resolve and fit the gaps once, so the aspirate and the dispense
+        # agree on what actually went into the tip.
+        pre_air, post_air, _, _ = ap.resolve_technique(None, None, None, None)
+        pre_air, post_air = ap.fit_air_volumes(target, pre_air, post_air)
         ap.aspirate_volume(
-            target, session.source, pre_air_gap_ul=0.0, post_air_gap_ul=0.0
+            target,
+            session.source,
+            pre_air_gap_ul=pre_air,
+            post_air_gap_ul=post_air,
         )
-        ap.dispense_volume(session.dest, volume=target)
+        # What the curve is asked to deliver for this liquid draw. Read it
+        # before the dispense: that move uses the curve at a different volume.
+        liquid_travel_mm = ap.volume_converter.vol_to_mm(target)
+        # Same as pipette(): dispense the whole contents, then blow out.
+        ap.dispense_volume(session.dest, volume=target + pre_air + post_air)
         self.output_gcode(ap.get_gcode())
         session.points.append(
-            CalibrationPoint(target_ul=target, travel_mm=ap.last_syringe_travel_mm)
+            CalibrationPoint(target_ul=target, travel_mm=liquid_travel_mm)
         )
         return self._calibration_result(
             f"Dispensed point {session.index + 1}/{len(session.targets_ul)} "
-            f"({target:g} uL target, {ap.last_syringe_travel_mm:.4f} mm travel). "
+            f"({target:g} uL target, {liquid_travel_mm:.4f} mm draw travel, "
+            f"air gaps {pre_air:g}/{post_air:g} uL pre/post, with blowout). "
             "Weigh it and record the mass."
         )
 
