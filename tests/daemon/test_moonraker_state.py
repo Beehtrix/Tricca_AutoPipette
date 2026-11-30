@@ -24,7 +24,11 @@ from tricca_autopipette.moonraker.moonraker_requests import MoonrakerRequests
 
 
 def _tracker(client: FakeWebSocketClient) -> MoonrakerStateTracker:
-    return MoonrakerStateTracker(client, MoonrakerRequests())  # type: ignore[arg-type]
+    return MoonrakerStateTracker(
+        client,  # type: ignore[arg-type]
+        MoonrakerRequests(),
+        spawn=lambda work: work(),
+    )
 
 
 class TestStart:
@@ -350,6 +354,29 @@ class TestPrintStateCallbacks:
         tracker._apply_status({"print_stats": {"state": "complete"}})
 
         assert seen == ["a:complete", "b:complete"]
+
+
+class TestKlipperRestart:
+    """A Klipper restart drops Moonraker's status subscription."""
+
+    def test_resubscribes_and_applies_the_fresh_status(
+        self, fake_websocket_client: FakeWebSocketClient
+    ) -> None:
+        fake_websocket_client.queue_response({
+            "result": {"status": {"toolhead": {"homed_axes": "xyz"}}}
+        })
+        tracker = _tracker(fake_websocket_client)
+        tracker.start()
+        fake_websocket_client.queue_response({
+            "result": {"status": {"toolhead": {"homed_axes": ""}}}
+        })
+
+        fake_websocket_client.trigger_notification("notify_klippy_ready", None)
+
+        assert fake_websocket_client.sent_requests[-1]["method"] == (
+            "printer.objects.subscribe"
+        )
+        assert not tracker.is_homed()
 
 
 class TestPrintMessage:

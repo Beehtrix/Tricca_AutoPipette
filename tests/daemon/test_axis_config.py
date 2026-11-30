@@ -81,7 +81,11 @@ class TestParseAxisConfig:
 
 
 def _tracker(client: FakeWebSocketClient) -> MoonrakerStateTracker:
-    return MoonrakerStateTracker(client, MoonrakerRequests())  # type: ignore[arg-type]
+    return MoonrakerStateTracker(
+        client,  # type: ignore[arg-type]
+        MoonrakerRequests(),
+        spawn=lambda work: work(),
+    )
 
 
 class TestTrackerAxisConfig:
@@ -113,6 +117,7 @@ class TestTrackerAxisConfig:
         tracker.start()
         assert tracker.axis_config == AxisConfig()  # old config: no plate objects
 
+        fake_websocket_client.queue_response({"result": {"status": {}}})  # resubscribe
         fake_websocket_client.queue_response({"result": {"status": klipper_status()}})
         fake_websocket_client.trigger_notification("notify_klippy_ready", None)
 
