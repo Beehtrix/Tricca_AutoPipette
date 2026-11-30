@@ -381,6 +381,43 @@ class TestPrintMessage:
 
         assert tracker.print_message == "boom"
 
+    def test_falls_back_to_the_last_gcode_error(
+        self, fake_websocket_client: FakeWebSocketClient
+    ) -> None:
+        # Mainsail's on_error_gcode CANCEL_PRINT resets the print before
+        # Klipper can note the error, so print_stats.message stays empty;
+        # the error only reaches clients as a "!! " gcode response (#187).
+        tracker = _tracker(fake_websocket_client)
+        tracker.start()
+        respond = fake_websocket_client.handlers["notify_gcode_response"]
+        tracker._apply_status({"print_stats": {"state": "printing", "message": ""}})
+
+        respond(["!! Endstop z3 still triggered after retract"])
+        respond(['// Unknown command:"TURN_OFF_HEATERS"'])
+        tracker._apply_status({"print_stats": {"state": "cancelled"}})
+
+        assert tracker.print_message == "Endstop z3 still triggered after retract"
+
+    def test_print_stats_message_wins_over_the_gcode_error(
+        self, fake_websocket_client: FakeWebSocketClient
+    ) -> None:
+        tracker = _tracker(fake_websocket_client)
+        tracker._on_gcode_response(["!! first"])
+
+        tracker._apply_status({"print_stats": {"state": "error", "message": "boom"}})
+
+        assert tracker.print_message == "boom"
+
+    def test_a_new_print_clears_the_gcode_error(
+        self, fake_websocket_client: FakeWebSocketClient
+    ) -> None:
+        tracker = _tracker(fake_websocket_client)
+        tracker._on_gcode_response(["!! old failure"])
+
+        tracker._apply_status({"print_stats": {"state": "printing", "message": ""}})
+
+        assert tracker.print_message == ""
+
 
 class TestDisplayMessage:
     """``display_status.message`` is the reason shown before a ``PAUSE``."""
