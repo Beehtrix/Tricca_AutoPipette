@@ -565,9 +565,9 @@ async def home_pipette() -> RunStatus:
         A status reporting dispatch success, not physical homing completion.
 
     Raises:
-        HTTPException: 503 if the control daemon isn't connected, or 500 if
-            dispatch itself fails.
-    """
+        HTTPException: 503 if the control daemon isn't connected, 409 while a
+            protocol run is active, or 500 if dispatch itself fails.
+    """  # ruff: ignore[docstring-missing-exception]
     if _control_client is None:
         raise HTTPException(status_code=503, detail="Control daemon not connected")
 
@@ -575,6 +575,8 @@ async def home_pipette() -> RunStatus:
         response = await asyncio.to_thread(
             _control_client.send_jsonrpc, _control_requests.init()
         )
+    except JsonRpcError as exc:
+        raise _translate_move_error(exc) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
@@ -596,11 +598,12 @@ def _translate_move_error(exc: JsonRpcError) -> HTTPException:
 
     Returns:
         An `HTTPException` with a status matching the daemon's error type:
-        409 for `NotHomedError` (a precondition the operator can clear by
-        homing, not a client mistake), 404 for `NotALocationError`, 400 for
+        409 for `NotHomedError` or `RunAlreadyActiveError` (a precondition
+        the operator can clear, not a client mistake), 404 for
+        `NotALocationError`, 400 for
         a bad `ValueError` (e.g. only one of row/col given), 500 otherwise.
     """
-    if exc.error_type == "NotHomedError":
+    if exc.error_type in {"NotHomedError", "RunAlreadyActiveError"}:
         return HTTPException(status_code=409, detail=str(exc))
     if exc.error_type in {"NotALocationError", "FileNotFoundError"}:
         return HTTPException(status_code=404, detail=str(exc))

@@ -24,6 +24,7 @@ const App = (() => {
   function setStatus(data) {
     status = data;
     statusListeners.forEach(fn => fn(status));
+    renderHomeBtn();
     renderStatusPill();
     renderBreakpointBanner();
   }
@@ -159,10 +160,18 @@ const App = (() => {
   }
 
   // ── home button (global: relevant regardless of active tab) ────────────
+  // Homing would replace a running or paused protocol (issue #263); tapd
+  // refuses it too.
+  let homing = false;
+
+  function renderHomeBtn() {
+    document.getElementById('homeBtn').disabled = homing || isRunActive(status.status);
+  }
+
   async function home() {
-    const btn = document.getElementById('homeBtn');
     const feedback = document.getElementById('homeFeedback');
-    btn.disabled = true;
+    homing = true;
+    renderHomeBtn();
     feedback.classList.remove('error');
     feedback.textContent = 'Homing…';
     try {
@@ -178,7 +187,8 @@ const App = (() => {
       feedback.classList.add('error');
       feedback.textContent = e.message;
     } finally {
-      btn.disabled = false;
+      homing = false;
+      renderHomeBtn();
       setTimeout(() => { feedback.textContent = ''; }, 6000);
     }
   }

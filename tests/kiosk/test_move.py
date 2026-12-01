@@ -19,6 +19,7 @@ from support.live_control_plane import LiveControlPlane
 from autopipette_kiosk import main as kiosk_main
 from tricca_autopipette.core.coordinate import Coordinate
 from tricca_autopipette.daemon.moonraker_state import AxisConfig, PlateAxis
+from tricca_autopipette.daemon.service import RunStatus
 
 
 def _set_homed(plane: LiveControlPlane, *, homed: bool = True) -> None:
@@ -458,3 +459,25 @@ class TestPlateRelay:
             pushed = ws.receive_json()["plate_axes"]
             assert pushed["positions"]["V"] == pytest.approx(40.0)
             assert pushed["homed"] == {"plate2": True}
+
+
+@pytest.mark.parametrize(
+    ("path", "body"), [("/home", None), ("/move", {"x": 1.0, "y": 2.0, "z": 3.0})]
+)
+def test_a_paused_run_refuses_home_and_moves(
+    kiosk_client_with_moonraker: TestClient,
+    live_control_plane: LiveControlPlane,
+    path: str,
+    body: dict[str, float] | None,
+) -> None:
+    _set_homed(live_control_plane)
+    service = live_control_plane.service
+    service._current = RunStatus(status="running", filename="a.pipette", paused=True)
+
+    response = kiosk_client_with_moonraker.post(path, json=body)
+
+    assert response.status_code == 409
+    assert "a.pipette" in response.json()["detail"]
+    client = service.client
+    assert isinstance(client, FakeWebSocketClient)
+    assert client.uploaded_files == []

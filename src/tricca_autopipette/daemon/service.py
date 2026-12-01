@@ -414,6 +414,44 @@ def refuse_while_running(
     return wrapper
 
 
+def refuse_print_during_run(
+    func: Callable[..., CommandResult],
+) -> Callable[..., CommandResult]:
+    """Decorator: refuse a command that would start a print during a run.
+
+    Outside a batch a command's G-code is started as its own print. Klipper
+    accepts that while the run is paused, dropping the paused file, so the
+    command is refused before it changes any state (issue #263). Goes
+    outermost on every method that calls
+    :meth:`AutoPipetteService.output_gcode`. Protocol lines and dry runs
+    only buffer, so they pass; so does a service with no Moonraker client
+    (``tapd --no-connect``), which starts no print.
+
+    Args:
+        func: The ``AutoPipetteService`` method to wrap.
+
+    Returns:
+        The wrapped method, which raises `RunAlreadyActiveError`.
+    """
+
+    @functools.wraps(func)
+    def wrapper(self: AutoPipetteService, *args: Any, **kwargs: Any) -> CommandResult:  # ruff:ignore[any-type]
+        status = self.get_status()
+        if (
+            status.config_locked
+            and self.client is not None
+            and not self.gcode_manager.is_batch_mode
+            and not _dry_run.get()
+        ):
+            raise RunAlreadyActiveError(
+                f"A protocol is {'paused' if status.paused else 'running'} "
+                f"({status.filename}): cancel it before sending commands."
+            )
+        return func(self, *args, **kwargs)
+
+    return wrapper
+
+
 #: Commands the kiosk's command entry (`AutoPipetteService.command`) may run:
 #: motion, tips and pipetting. Config edits, file writes, raw G-code, triggers
 #: and `break` stay `tap` and protocol-file only.
@@ -1080,6 +1118,7 @@ class AutoPipetteService:
             if not state.is_plate_homed(plate):
                 raise NotHomedError(command_name, f"{plate} not homed")
 
+    @refuse_print_during_run
     @persist_tip_liquid_state
     def init(self) -> CommandResult:
         """Initialise the pipette: coordinate system, speed, and full homing.
@@ -1165,6 +1204,7 @@ class AutoPipetteService:
             position = 0.0
         ap.plunger = AbsolutePlunger(pipette.letter, low, high, position)
 
+    @refuse_print_during_run
     @persist_tip_liquid_state
     def home(self, args: HomeArgs) -> CommandResult:
         """Home one or more motors on the pipette.
@@ -1389,6 +1429,7 @@ class AutoPipetteService:
             )
         return now
 
+    @refuse_print_during_run
     def plate_move(self, args: PlateMoveArgs) -> CommandResult:
         """Move a plate drawer to a named stop or a position (``PLATE_MOVE``).
 
@@ -1439,6 +1480,7 @@ class AutoPipetteService:
             ok=True, message=f"Moving {plate.name} to {position:g} mm."
         )
 
+    @refuse_print_during_run
     def plates_out(self) -> CommandResult:
         """Move every plate drawer out (``PLATES_OUT``).
 
@@ -1516,6 +1558,7 @@ class AutoPipetteService:
             ok=True, message=f"{len(rows)} plate(s).", data={"plates": rows}
         )
 
+    @refuse_print_during_run
     @require_homed("move")
     @persist_tip_liquid_state
     def move(self, args: MoveArgs) -> CommandResult:
@@ -1544,6 +1587,7 @@ class AutoPipetteService:
             ok=True, message=f"Moving to X:{args.x} Y:{args.y} Z:{args.z}"
         )
 
+    @refuse_print_during_run
     @require_homed("move_loc")
     @persist_tip_liquid_state
     def move_loc(self, args: MoveLocArgs) -> CommandResult:
@@ -1577,6 +1621,7 @@ class AutoPipetteService:
             ),
         )
 
+    @refuse_print_during_run
     @require_homed("move_rel")
     @persist_tip_liquid_state
     def move_rel(self, args: MoveRelArgs) -> CommandResult:
@@ -1650,6 +1695,7 @@ class AutoPipetteService:
     # `NoWasteContainerError`) propagate uncaught, same as the movement
     # group.
 
+    @refuse_print_during_run
     @require_homed("aspirate")
     @require_plunger_homed("aspirate")
     @persist_tip_liquid_state
@@ -1694,6 +1740,7 @@ class AutoPipetteService:
             ok=True, message=f"Aspirated {args.vol_ul} μL from {args.source}"
         )
 
+    @refuse_print_during_run
     @require_homed("dispense")
     @require_plunger_homed("dispense")
     @persist_tip_liquid_state
@@ -1746,6 +1793,7 @@ class AutoPipetteService:
         self.output_gcode(autopipette.get_gcode())
         return CommandResult(ok=True, message=message)
 
+    @refuse_print_during_run
     @require_homed("pipette")
     @require_plunger_homed("pipette")
     @persist_tip_liquid_state
@@ -1862,6 +1910,7 @@ class AutoPipetteService:
             ),
         )
 
+    @refuse_print_during_run
     @require_homed("next_tip")
     @persist_tip_liquid_state
     @persist_tip_presence
@@ -1881,6 +1930,7 @@ class AutoPipetteService:
         self.output_gcode(autopipette.get_gcode())
         return CommandResult(ok=True, message="Tip picked up.")
 
+    @refuse_print_during_run
     @require_homed("eject_tip")
     @persist_tip_liquid_state
     def eject_tip(self) -> CommandResult:
@@ -1909,6 +1959,7 @@ class AutoPipetteService:
             ),
         )
 
+    @refuse_print_during_run
     @require_homed("dispose_tip")
     @persist_tip_liquid_state
     def dispose_tip(self) -> CommandResult:
@@ -1932,6 +1983,7 @@ class AutoPipetteService:
         self.output_gcode(autopipette.get_gcode())
         return CommandResult(ok=True, message="Tip disposed.")
 
+    @refuse_print_during_run
     @require_homed("change_tip")
     @persist_tip_liquid_state
     @persist_tip_presence
@@ -2137,6 +2189,7 @@ class AutoPipetteService:
             data={"filename": filename},
         )
 
+    @refuse_print_during_run
     def set(self, args: SetArgs) -> CommandResult:
         """Set a gantry configuration variable, emitting G-code immediately.
 
@@ -2662,6 +2715,7 @@ class AutoPipetteService:
     # computation/lookup rather than rendering a `rich.table.Table`, so a
     # non-CLI client could plausibly want them too.
 
+    @refuse_print_during_run
     def wait(self, args: WaitArgs) -> CommandResult:
         """Insert a timed pause into the G-code output.
 
@@ -2682,6 +2736,7 @@ class AutoPipetteService:
         self.output_gcode(autopipette.get_gcode())
         return CommandResult(ok=True, message=f"Wait: {args.ms:.0f} ms")
 
+    @refuse_print_during_run
     def trigger(self, args: TriggerArgs) -> CommandResult:
         """Switch an auxiliary trigger channel (air, shake, ...) on or off.
 
@@ -2715,6 +2770,7 @@ class AutoPipetteService:
         self.output_gcode(autopipette.get_gcode())
         return CommandResult(ok=True, message=f"Trigger '{channel}' {state}")
 
+    @refuse_print_during_run
     def gcode_print(self, args: GcodePrintArgs) -> CommandResult:
         """Send a message to be displayed on the pipette screen.
 
@@ -4228,6 +4284,7 @@ class AutoPipetteService:
             if line.strip() and not line.strip().startswith("#")
         ]
         if not commands:
+            self._end_run("done", "Nothing to run: the protocol is empty")
             return
 
         gcode_manager = self.gcode_manager
@@ -4256,6 +4313,7 @@ class AutoPipetteService:
 
             gcode_buffer = gcode_manager.get_buffer()
             if not gcode_buffer:
+                self._end_run("done", "Nothing to run: no G-code to send")
                 return
 
             # Output filename is always a flat .gcode file regardless of
@@ -4277,6 +4335,23 @@ class AutoPipetteService:
             if handoff_held:
                 self._handoff_lock.release()
             gcode_manager.clear_buffer()
+
+    def _end_run(self, status: Literal["done", "error"], message: str) -> None:
+        """End the active run, if there is one, and push its status.
+
+        Args:
+            status: How it ended.
+            message: Why, for the operator.
+        """
+        if self._current.status != "running":
+            return
+        self._current = RunStatus(
+            status=status,
+            message=message,
+            run_id=self._current.run_id,
+            filename=self._current.filename,
+        )
+        self._broadcast_status()
 
     @contextmanager
     def _pausing_when_out_of_tips(self) -> Generator[None]:
@@ -4983,6 +5058,11 @@ class AutoPipetteService:
                     filename=self._current.filename,
                     refusal=refusal,
                 )
+            elif new_state == "standby" and self._current.started:
+                # Klipper restarted unseen: no print is loaded any more.
+                # Before the start it is just Klipper loading the new file.
+                self._end_run("error", "Print job ended: Klipper lost it")
+                return
             else:
                 return
             self._broadcast_status()
@@ -5069,14 +5149,29 @@ class AutoPipetteService:
             self._broadcast_status()
 
     def _handle_klippy_state_change(self, new_state: str) -> None:
-        """Push a Klippy state change (issue #258), from the client's thread.
+        """Marshal a Klippy state change onto the loop (issue #258).
 
         Args:
-            new_state: Klippy's new state (unused: the status reads it).
+            new_state: Klippy's new state.
         """
-        del new_state
         if self._loop is not None:
-            self._loop.call_soon_threadsafe(self._broadcast_status)
+            self._loop.call_soon_threadsafe(self._apply_klippy_state_change, new_state)
+
+    def _apply_klippy_state_change(self, new_state: str) -> None:
+        """Push Klippy's new state, ending a run it can no longer continue.
+
+        A print doesn't survive Klipper going down, and its ``print_stats``
+        may never say so; a run left ``running`` would lock config and
+        refuse Home for good (issue #263). A run still being compiled is
+        left to its own upload, which fails. The push doesn't wait for the
+        dispatch lock, which a compiling run holds.
+
+        Args:
+            new_state: Klippy's new state.
+        """
+        if new_state != "ready" and self._handed_off:
+            self._end_run("error", f"Print job ended: Klipper {new_state}")
+        self._broadcast_status()
 
     def _broadcast_status(self) -> None:
         """Push the current run status to control-plane clients, if wired up."""
