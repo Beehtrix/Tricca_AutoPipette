@@ -813,6 +813,7 @@ class AutoPipetteService:
             self.client.register_handler(
                 "notify_history_changed", self._handle_history_changed
             )
+            self.client.on_connect(self._settle_job_from_history)
         if self.moonraker_state is not None:
             self.moonraker_state.start()
             self.moonraker_state.on_print_state_change(self._handle_print_state_change)
@@ -4997,6 +4998,36 @@ class AutoPipetteService:
             entry.get("action") == "finished"
             and isinstance(filename, str)
             and isinstance(status, str)
+        ):
+            asyncio.run_coroutine_threadsafe(
+                self._apply_job_finished(filename, status), self._loop
+            )
+
+    def _settle_job_from_history(self) -> None:
+        """Settle a pending job that finished while Moonraker was unreachable.
+
+        Its ``notify_history_changed`` went to no connection, so the newest
+        history entry is read on reconnect instead (issue #258). Runs on the
+        client's connect thread.
+        """
+        if self._pending_job is None or self.client is None or self._loop is None:
+            return
+        try:
+            response = self.client.send_jsonrpc(
+                self.mrr.server_history_list(limit=1, order="desc")
+            )
+        except Exception:
+            logger.warning("Could not read Moonraker's job history", exc_info=True)
+            return
+        jobs = as_dict(response.get("result")).get("jobs")
+        if not isinstance(jobs, list) or not jobs:
+            return
+        job = as_dict(cast("list[Any]", jobs)[0])
+        filename, status = job.get("filename"), job.get("status")
+        if (
+            isinstance(filename, str)
+            and isinstance(status, str)
+            and status != "in_progress"
         ):
             asyncio.run_coroutine_threadsafe(
                 self._apply_job_finished(filename, status), self._loop

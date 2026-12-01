@@ -334,3 +334,47 @@ def test_a_protocol_run_plate_move_models_the_drawer_at_once(
     svc.gcode_manager.end_batch()
 
     assert _drawers(svc) == expected
+
+
+def test_a_job_that_finished_while_disconnected_settles_on_reconnect(
+    svc: AutoPipetteService, pushes: list[dict[str, Any]]
+) -> None:
+    # Its notify_history_changed went to no one (issue #258).
+    svc.connect()
+    svc.init()
+    client = cast("FakeWebSocketClient", svc.client)
+    client.queue_response({
+        "result": {
+            "count": 9,
+            "jobs": [{"filename": "home_all.gcode", "status": "completed"}],
+        }
+    })
+
+    client.trigger_connect()
+    assert svc._loop is not None
+    svc._loop.run_until_complete(asyncio.sleep(0.01))
+
+    assert client.sent_requests[-1]["method"] == "server.history.list"
+    assert svc._homing_invalidated is False
+    assert pushes[-1]["last_job"]["state"] == "completed"
+
+
+def test_a_job_still_running_at_reconnect_stays_pending(
+    svc: AutoPipetteService,
+) -> None:
+    svc.connect()
+    svc.init()
+    client = cast("FakeWebSocketClient", svc.client)
+    client.queue_response({
+        "result": {
+            "count": 9,
+            "jobs": [{"filename": "home_all.gcode", "status": "in_progress"}],
+        }
+    })
+
+    client.trigger_connect()
+    assert svc._loop is not None
+    svc._loop.run_until_complete(asyncio.sleep(0.01))
+
+    assert svc._pending_job is not None
+    assert svc._homing_invalidated is True
