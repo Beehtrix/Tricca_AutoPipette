@@ -395,12 +395,19 @@ def _push_toolhead(rig: Rig) -> None:
 def browser_type_launch_args(
     browser_type_launch_args: dict[str, Any], tmp_path_factory: pytest.TempPathFactory
 ) -> dict[str, Any]:
-    """Launch Chromium with only a rig's fonts visible.
+    """Launch Chromium with a rig's scrollbars and only a rig's fonts.
+
+    Playwright hides scrollbars by default; on a rig one takes 16 px of the
+    page's width.
 
     Returns:
         The launch arguments, with `FONTCONFIG_FILE` set when the DejaVu
         fonts are installed here.
     """
+    browser_type_launch_args = {
+        **browser_type_launch_args,
+        "ignore_default_args": ["--hide-scrollbars"],
+    }
     if not (FONT_DIR / "DejaVuSans.ttf").exists():
         return browser_type_launch_args
     root = tmp_path_factory.mktemp("rig-fonts")
