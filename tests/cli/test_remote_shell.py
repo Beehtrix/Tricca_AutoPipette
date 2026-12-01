@@ -760,7 +760,7 @@ class TestCalibrate:
 
 
 class TestPlateCommands:
-    """`plate_move`/`plates_in`/`plates` over the wire (issue #143)."""
+    """`plate_move`/`plates_out`/`plates` over the wire (issue #143)."""
 
     @pytest.fixture
     def plates(self, live_control_plane: LiveControlPlane) -> FakeMoonrakerState:
@@ -776,15 +776,15 @@ class TestPlateCommands:
         return fake
 
     @pytest.mark.usefixtures("plates")
-    def test_plate_move_and_plates_in_reach_the_daemon(
+    def test_plate_move_and_plates_out_reach_the_daemon(
         self, shell: RemoteTapShell
     ) -> None:
         shell.onecmd_plus_hooks("plate_move V 120 --speed 30")
-        shell.onecmd_plus_hooks("plates_in")
+        shell.onecmd_plus_hooks("plates_out")
 
         out = _output(shell)
         assert "Moving plate2 to 120 mm" in out
-        assert "Moving every plate in" in out
+        assert "Moving every plate out" in out
 
     @pytest.mark.usefixtures("plates")
     def test_plate_move_refusal_is_surfaced(

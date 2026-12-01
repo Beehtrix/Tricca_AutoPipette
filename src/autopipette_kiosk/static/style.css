@@ -2110,7 +2110,7 @@ html.desktop-mode .layout-toggle-btn {
 }
 
 .plate-jog-btn,
-.plates-in-btn {
+.plates-out-btn {
   height: var(--tap-lg);
   border-radius: var(--radius);
   border: 1px solid var(--border);
@@ -2120,10 +2120,10 @@ html.desktop-mode .layout-toggle-btn {
 }
 
 .plate-jog-btn { width: var(--tap-lg); font-size: 20px; }
-.plates-in-btn { height: var(--tap-min); padding: 0 12px; font-size: 13px; font-weight: 600; }
+.plates-out-btn { height: var(--tap-min); padding: 0 12px; font-size: 13px; font-weight: 600; }
 
 .plate-jog-btn:active,
-.plates-in-btn:active { background: var(--border); }
+.plates-out-btn:active { background: var(--border); }
 
 .plate-readout {
   font-family: var(--mono);

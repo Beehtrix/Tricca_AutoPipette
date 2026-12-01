@@ -60,7 +60,7 @@ limits:
   say so.
 
 *Amendment (2026-11-26, #215):* Move-page plate moves (`plate_move`,
-including its `--rel` jog, `plates_in` and `plates`) are no longer exempt
+including its `--rel` jog, `plates_out` and `plates`) are no longer exempt
 from client parity; the rest of #152 stays deferred.
 
 **4. Context: the EBB42 toolboard is deferred (addendum D35).** Rev L moved

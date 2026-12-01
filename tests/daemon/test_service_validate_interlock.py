@@ -64,7 +64,7 @@ plate_move plate2 work_b
 aspirate 10 sample_plate
 dispense sample_plate
 move 10 20 0
-plates_in
+plates_out
 """
 
 VIOLATIONS = """\
@@ -113,11 +113,11 @@ def test_compliant_protocol_has_no_findings(svc: AutoPipetteService) -> None:
 def test_plate_move_after_lowering_validates_clean(
     svc: AutoPipetteService, tmp_path: Path
 ) -> None:
-    # D49: plate_move/plates_in raise the tip to z_safe first, so lowering
+    # D49: plate_move/plates_out raise the tip to z_safe first, so lowering
     # into a well and then moving a drawer is no longer an I1 refusal.
     (tmp_path / "lowered.pipette").write_text(
         "next_tip\nmove 10 20 5\nplate_move plate2 load\n"
-        "move 10 20 5\nplates_in\nplate_move plate2 work_b\n"
+        "move 10 20 5\nplates_out\nplate_move plate2 work_b\n"
         "aspirate 10 sample_plate\n"
     )
     assert findings(svc, "lowered.pipette") == []

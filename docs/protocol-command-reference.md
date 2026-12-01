@@ -99,7 +99,7 @@ homed; raises the tip to z_safe first if it is below it.
 Positional Arguments:
   plate          Plate name (plate1...) or its axis letter
   target         A stop from the locations file's drawers block, or mm (0 =
-                 in)
+                 out, the load spot)
 
 Options:
   -h, --help     show this help message and exit
@@ -108,12 +108,12 @@ Options:
   --rel          Move by target mm from the current position (negative = in)
 ```
 
-### `plates_in`
+### `plates_out`
 
 ```
-Usage: plates_in
+Usage: plates_out
 
-Move every plate drawer in (Klipper's PLATES_IN). Needs Z and every plate homed; raises the tip to z_safe first if it is below it.
+Move every plate drawer out to 0, the load spot (Klipper's PLATES_OUT). Needs Z and every plate homed; raises the tip to z_safe first if it is below it.
 ```
 
 ### `aspirate`

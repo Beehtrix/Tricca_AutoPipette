@@ -97,7 +97,7 @@ def drawer_problems(name: str, drawer: Drawer, axes: AxisConfig) -> list[str]:
         ...     PlateAxis,
         ... )
         >>> axes = AxisConfig(plates=(PlateAxis("plate1", "U", 0, 350, (0.0,)),))
-        >>> drawer_problems("plate1", Drawer({"in": 0.0}, ("in",)), axes)
+        >>> drawer_problems("plate1", Drawer({"load": 0.0}, ("load",)), axes)
         []
     """
     plate = next((p for p in axes.plates if p.name == name), None)
@@ -279,7 +279,7 @@ class LocationManager:
     def set_drawer_position(self, drawer: str, position: float) -> None:
         """Record where a compiled drawer move leaves a drawer.
 
-        The update a ``plate_move``/``plates_in``/plate ``home`` line makes
+        The update a ``plate_move``/``plates_out``/plate ``home`` line makes
         (TAP-4/TAP-5), so later lines in the same batch see the drawer there.
 
         Args:

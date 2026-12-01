@@ -914,7 +914,7 @@ class GCodeCommands:
         return _line("PLATE_MOVE", PLATE=_config_name(plate), POS=pos, SPEED=speed)
 
     def plate_in(self, plate: str, *, speed: float | None = None) -> GCode:
-        r"""Build ``PLATE_IN``: move a plate fully in (position 0).
+        r"""Build ``PLATE_IN``: move a plate fully in (its ``position_max``).
 
         Args:
             plate: The plate's ``[manual_stepper <name>]`` name.
@@ -930,7 +930,7 @@ class GCodeCommands:
         return _line("PLATE_IN", PLATE=_config_name(plate), SPEED=speed)
 
     def plate_out(self, plate: str, *, speed: float | None = None) -> GCode:
-        r"""Build ``PLATE_OUT``: move a plate fully out (its ``position_max``).
+        r"""Build ``PLATE_OUT``: move a plate fully out (position 0, the load spot).
 
         Args:
             plate: The plate's ``[manual_stepper <name>]`` name.
@@ -945,14 +945,14 @@ class GCodeCommands:
         """
         return _line("PLATE_OUT", PLATE=_config_name(plate), SPEED=speed)
 
-    def plates_in(self) -> GCode:
-        r"""Build ``PLATES_IN``: move every plate fully in.
+    def plates_out(self) -> GCode:
+        r"""Build ``PLATES_OUT``: move every plate fully out (to 0, the load spot).
 
         Returns:
-            ``PLATES_IN``.
+            ``PLATES_OUT``.
 
         Example:
-            >>> GCodeCommands().plates_in()
-            'PLATES_IN\n'
+            >>> GCodeCommands().plates_out()
+            'PLATES_OUT\n'
         """
-        return _line("PLATES_IN")
+        return _line("PLATES_OUT")

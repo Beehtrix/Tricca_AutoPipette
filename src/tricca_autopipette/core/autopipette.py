@@ -738,10 +738,10 @@ class AutoPipette:
             self.gcode_commands.linear_move(z=z, feedrate=self.gantry.speed_z)
         )
 
-    def plates_in(self) -> None:
-        """Move every plate drawer in with Klipper's ``PLATES_IN`` (issue #143)."""
-        self.note_action("Moving every plate in")
-        self.gcode_buffers.add(self.gcode_commands.plates_in())
+    def plates_out(self) -> None:
+        """Move every plate drawer out with Klipper's ``PLATES_OUT`` (issue #143)."""
+        self.note_action("Moving every plate out")
+        self.gcode_buffers.add(self.gcode_commands.plates_out())
 
     def home_servo(self) -> None:
         """Retract the tip ejection servo to home position."""

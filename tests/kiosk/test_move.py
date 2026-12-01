@@ -317,7 +317,7 @@ def _with_plates(plane: LiveControlPlane, **positions: float) -> FakeMoonrakerSt
 
 
 class TestPlateEndpoints:
-    """`/plate_move`, `/plates_in`, `/plates` (issue #215, the plate jog)."""
+    """`/plate_move`, `/plates_out`, `/plates` (issue #215, the plate jog)."""
 
     def test_a_relative_plate_move_reaches_the_daemon(
         self,
@@ -356,22 +356,22 @@ class TestPlateEndpoints:
 
         assert response.status_code == 409
 
-    def test_plates_in(
+    def test_plates_out(
         self, kiosk_client: TestClient, live_control_plane: LiveControlPlane
     ) -> None:
         _with_plates(live_control_plane)
 
-        response = kiosk_client.post("/plates_in")
+        response = kiosk_client.post("/plates_out")
 
         assert response.status_code == 200
         assert "in" in response.json()["message"]
 
-    def test_plates_in_without_plates_is_a_400(
+    def test_plates_out_without_plates_is_a_400(
         self, kiosk_client: TestClient, live_control_plane: LiveControlPlane
     ) -> None:
         _set_homed(live_control_plane)
 
-        response = kiosk_client.post("/plates_in")
+        response = kiosk_client.post("/plates_out")
 
         assert response.status_code == 400
 
@@ -387,7 +387,7 @@ class TestPlateEndpoints:
         assert (plate2["name"], plate2["position"], plate2["stop"]) == (
             "plate2",
             350.0,
-            "out",
+            "in",
         )
 
     def test_plates_without_plates_is_ok_false_not_an_http_error(
@@ -402,7 +402,7 @@ class TestPlateEndpoints:
 
     @pytest.mark.parametrize(
         ("method", "path"),
-        [("post", "/plate_move"), ("post", "/plates_in"), ("get", "/plates")],
+        [("post", "/plate_move"), ("post", "/plates_out"), ("get", "/plates")],
     )
     def test_returns_503_when_the_daemon_is_not_connected(
         self, monkeypatch: pytest.MonkeyPatch, method: str, path: str

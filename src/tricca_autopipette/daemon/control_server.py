@@ -101,7 +101,7 @@ _RPC_DISPATCH: dict[str, _RpcCommand] = {
     "movement.move_loc": _RpcCommand(MoveLocArgs, AutoPipetteService.move_loc),
     "movement.move_rel": _RpcCommand(MoveRelArgs, AutoPipetteService.move_rel),
     "movement.plate_move": _RpcCommand(PlateMoveArgs, AutoPipetteService.plate_move),
-    "movement.plates_in": _RpcCommand(None, AutoPipetteService.plates_in),
+    "movement.plates_out": _RpcCommand(None, AutoPipetteService.plates_out),
     "movement.plates": _RpcCommand(None, AutoPipetteService.plates),
     "pipette.aspirate": _RpcCommand(AspirateArgs, AutoPipetteService.aspirate),
     "pipette.dispense": _RpcCommand(DispenseArgs, AutoPipetteService.dispense),
