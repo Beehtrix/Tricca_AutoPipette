@@ -53,7 +53,8 @@ with only the Moonraker client faked (`tests/support/live_control_plane.py`,
 `uv sync --extra dev --extra browser-test` and
 `uv run playwright install chromium`; CI runs the suite in the
 `test-browser` job. `tests/kiosk/browser/capture_screenshot.py` saves a
-screenshot of a page for checking layout by eye (see its docstring).
+screenshot of one kiosk state, or with `--capture-all` of every state plus
+a measured report, for checking layout by eye (see its docstring).
 
 New kiosk JS behavior gets a browser test. Per the skill's own guidance,
 don't write those tests first — they're slow enough that the red-green loop

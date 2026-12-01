@@ -108,7 +108,17 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(
         "--capture-page",
         default=None,
-        help="Kiosk page/state to screenshot (see capture_screenshot.py's PAGES).",
+        help="Kiosk state to screenshot (see capture_screenshot.py's STATES).",
+    )
+    parser.addoption(
+        "--capture-all",
+        default=None,
+        help="Directory for every state's screenshots and the measured report.",
+    )
+    parser.addoption(
+        "--capture-serve",
+        default=None,
+        help="Keep the fake-backed kiosk running in this state until Ctrl-C.",
     )
     parser.addoption(
         "--capture-out",
