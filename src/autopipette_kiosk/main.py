@@ -99,6 +99,10 @@ class RunStatus(BaseModel):
     # How the last immediate job (e.g. Home) ended, `{filename, state,
     # message}`, or None while one is pending or none has run (issue #187).
     last_job: dict[str, str] | None = None
+    # Klippy's own state (`ready`, `shutdown`, `disconnected`...; None while
+    # tapd has no Moonraker connection) and its message (issue #258).
+    klippy_state: str | None = None
+    klippy_message: str = ""
 
 
 class CommandRequest(BaseModel):
@@ -256,6 +260,36 @@ _live_axes: dict[str, dict[str, Any]] = {}
 _ws_clients: set[WebSocket] = set()
 
 
+def _announce_to_tapd(client: WebSocketClient) -> None:
+    """Identify this connection to tapd and ask it to relay live updates.
+
+    Both belong to one connection, so this runs on every connect.
+
+    Args:
+        client: The kiosk's control-plane client, just connected.
+    """
+    # Identity so the daemon's RPC log can attribute
+    # subsequent calls on this connection to "kiosk" (issue #53) -- an
+    # audit-trail label, not access control, so a failure here is
+    # logged rather than treated as fatal to startup.
+    try:
+        client.send_jsonrpc(_control_requests.identify("kiosk"))
+    except RuntimeError, TimeoutError:
+        logger.warning("Failed to identify this connection to tapd.")
+    # Ask the daemon to relay live toolhead (position/homed_axes)
+    # updates as notify_raw_event pushes, for the Move page (issue
+    # #86). Opt-in and kiosk-only -- ws.subscribe re-broadcasts to
+    # *every* connected control-plane client, so subscribing
+    # unconditionally would also spam a `tap` session with raw
+    # per-move notifications it has no use for. Non-fatal on failure
+    # (e.g. `tapd --no-connect`, or the daemon's own Moonraker
+    # connection being down), same as `identify` above.
+    try:
+        client.send_jsonrpc(_control_requests.ws_subscribe("notify_status_update"))
+    except RuntimeError, TimeoutError:
+        logger.warning("Failed to subscribe to live toolhead updates.")
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     """Connect to the tapd control plane for the lifetime of the app.
@@ -280,31 +314,9 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
     if not connected:
         logger.error("Failed to connect to tapd control plane at %s", TAPD_CONTROL_URI)
     else:
-        # One-time identity so the daemon's RPC log can attribute
-        # subsequent calls on this connection to "kiosk" (issue #53) -- an
-        # audit-trail label, not access control, so a failure here is
-        # logged rather than treated as fatal to startup.
-        try:
-            await asyncio.to_thread(
-                client.send_jsonrpc, _control_requests.identify("kiosk")
-            )
-        except RuntimeError:
-            logger.warning("Failed to identify this connection to tapd.")
-        # Ask the daemon to relay live toolhead (position/homed_axes)
-        # updates as notify_raw_event pushes, for the Move page (issue
-        # #86). Opt-in and kiosk-only -- ws.subscribe re-broadcasts to
-        # *every* connected control-plane client, so subscribing
-        # unconditionally would also spam a `tap` session with raw
-        # per-move notifications it has no use for. Non-fatal on failure
-        # (e.g. `tapd --no-connect`, or the daemon's own Moonraker
-        # connection being down), same as `identify` above.
-        try:
-            await asyncio.to_thread(
-                client.send_jsonrpc,
-                _control_requests.ws_subscribe("notify_status_update"),
-            )
-        except RuntimeError:
-            logger.warning("Failed to subscribe to live toolhead updates.")
+        await asyncio.to_thread(_announce_to_tapd, client)
+    # A new tapd connection forgets both (a tapd crash-restart, #258).
+    client.on_connect(lambda: _announce_to_tapd(client))
     _control_client = client
 
     try:
@@ -1185,6 +1197,8 @@ def _on_run_status_notification(params: Any) -> None:  # ruff:ignore[any-type]
         progress=notification.get("progress"),
         started=bool(notification.get("started")),
         last_job=notification.get("last_job"),
+        klippy_state=notification.get("klippy_state"),
+        klippy_message=notification.get("klippy_message") or "",
     )
     if _main_loop is not None:
         asyncio.run_coroutine_threadsafe(_broadcast_status(), _main_loop)
@@ -1312,12 +1326,20 @@ def _status_payload() -> dict[str, Any]:
         None if no live update has arrived yet -- see
         `_on_raw_event_notification`), `plate_axes`
         (`_plate_axes_payload`), `config_locked` and
-        `homing_invalidated`.
+        `homing_invalidated`. While Klipper isn't ready, `homed_axes` is
+        empty and `plate_axes` has nothing in it (issue #258).
     """
+    plate_axes: dict[str, Any]
+    if _current_run.klippy_state in {None, "ready"}:
+        toolhead, plate_axes = dict(_current_toolhead), _plate_axes_payload()
+    else:
+        # Klipper sends nothing while it isn't ready: fail closed (#258).
+        toolhead = {**_current_toolhead, "homed_axes": ""}
+        plate_axes = {"positions": {}, "homed": {}}
     return {
         **_current_run.model_dump(),
-        "toolhead": dict(_current_toolhead),
-        "plate_axes": _plate_axes_payload(),
+        "toolhead": toolhead,
+        "plate_axes": plate_axes,
         "config_locked": _config_locked,
         "homing_invalidated": _homing_invalidated,
     }

@@ -50,6 +50,7 @@ class FakeWebSocketClient:
         self._connected = connected
         self._responses: deque[dict[str, Any]] = deque()
         self._handlers: dict[str, Callable[[Any], None]] = {}
+        self._connect_callbacks: list[Callable[[], None]] = []
         self.sent_requests: list[dict[str, Any]] = []
         self.sent_notifications: list[tuple[str, dict[str, Any] | None]] = []
         self.uploaded_files: list[tuple[str, str]] = []
@@ -178,6 +179,20 @@ class FakeWebSocketClient:
             KeyError: If no handler was registered for `method`.
         """  # ruff: ignore[docstring-extraneous-exception]
         self._handlers[method](params)
+
+    def on_connect(self, callback: Callable[[], None]) -> None:
+        """Record a callback for :meth:`trigger_connect`."""
+        self._connect_callbacks.append(callback)
+
+    @property
+    def connect_callbacks(self) -> list[Callable[[], None]]:
+        """The callbacks `on_connect` recorded."""
+        return list(self._connect_callbacks)
+
+    def trigger_connect(self) -> None:
+        """Run every `on_connect` callback inline, simulating a reconnect."""
+        for callback in self._connect_callbacks:
+            callback()
 
     def is_connected(self) -> bool:
         """Return the fake's configured connection state."""

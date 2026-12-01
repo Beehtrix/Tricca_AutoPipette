@@ -8,11 +8,13 @@ Klipper's message as an error.
 from __future__ import annotations
 
 import re
+from typing import cast
 
 import pytest
 
 pytest.importorskip("playwright")
 
+from fakes.fake_moonraker_state import FakeMoonrakerState
 from playwright.sync_api import Page, expect
 from support.live_control_plane import LiveControlPlane
 from support.live_kiosk_server import LiveKioskServer
@@ -58,3 +60,21 @@ def test_a_completed_job_leaves_the_pill_alone(
 
     expect(page.locator("#statusPillLabel")).to_have_text("Idle")
     expect(page.locator("#statusPill")).to_have_class(re.compile(r"\bidle\b"))
+
+
+def test_a_klipper_shutdown_shows_on_the_pill(
+    page: Page,
+    live_kiosk_server: LiveKioskServer,
+    live_control_plane: LiveControlPlane,
+) -> None:
+    # Klipper sends nothing while shut down; the pill must say so (#258).
+    page.goto(live_kiosk_server.url)
+    expect(page.locator("#statusPillLabel")).to_have_text("Idle")
+    state = cast("FakeMoonrakerState", live_control_plane.service.moonraker_state)
+    state.klippy_state, state.klippy_message = "shutdown", "Emergency stop"
+
+    live_control_plane.service._broadcast_status()
+
+    expect(page.locator("#statusPillLabel")).to_have_text("Klipper shutdown")
+    expect(page.locator("#statusPill")).to_have_attribute("title", "Emergency stop")
+    expect(page.locator("#statusPill")).to_have_class(re.compile(r"\berror\b"))

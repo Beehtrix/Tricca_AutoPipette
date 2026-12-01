@@ -8,7 +8,10 @@ since none of these methods need a real background-thread connection.
 
 from __future__ import annotations
 
+from typing import cast
+
 import pytest
+from fakes.fake_moonraker_state import FakeMoonrakerState
 from fakes.fake_websocket_client import FakeWebSocketClient
 
 from tricca_autopipette.core.coordinate import Coordinate
@@ -184,6 +187,17 @@ class TestSubscribeUnsubscribeRaw:
                 {"method": "notify_status_update", "params": {"foo": "bar"}},
             )
         ]
+
+    def test_subscribing_to_status_updates_resends_the_snapshot(
+        self, service: AutoPipetteService
+    ) -> None:
+        # Pushes are diffs; a new subscriber needs the baseline (#258).
+        _wire_fake_client(service)
+        state = cast("FakeMoonrakerState", service.moonraker_state)
+
+        service.subscribe_raw("notify_status_update")
+
+        assert state.refresh_count == 1
 
     def test_unsubscribe_removes_a_handler(self, service: AutoPipetteService) -> None:
         client = _wire_fake_client(service)

@@ -813,10 +813,14 @@ class AutoPipetteService:
             self.client.register_handler(
                 "notify_history_changed", self._handle_history_changed
             )
+            self.client.on_connect(self._settle_job_from_history)
         if self.moonraker_state is not None:
             self.moonraker_state.start()
             self.moonraker_state.on_print_state_change(self._handle_print_state_change)
             self.moonraker_state.on_progress_change(self._handle_progress_change)
+            self.moonraker_state.on_klippy_state_change(
+                self._handle_klippy_state_change
+            )
             persisted = self.moonraker_state.load_tip_liquid_state()
             self._apply_persisted_state(persisted)
             self._apply_persisted_tip_presence(self.moonraker_state.load_tip_presence())
@@ -3253,6 +3257,9 @@ class AutoPipetteService:
                 self._forward_raw_notification(method, params)
 
             self.client.register_handler(method, _relay)
+        if method == "notify_status_update" and self.moonraker_state is not None:
+            # Pushes are diffs: send the new subscriber the baseline (#258).
+            self.moonraker_state.refresh()
         return CommandResult(ok=True, message=f"Subscribed to '{method}'.")
 
     def _forward_raw_notification(self, method: str, params: Any) -> None:  # ruff:ignore[any-type]
@@ -3366,8 +3373,8 @@ class AutoPipetteService:
 
         Closes the current connection, opens a new one to the same URI,
         and re-registers all previously registered notification handlers
-        (client-side only -- server-side subscriptions like
-        ``printer.objects.subscribe`` are not re-sent).
+        and ``on_connect`` callbacks, which renew server-side state such as
+        the status subscription on the new connection (issue #258).
 
         Returns:
             Result describing whether reconnection succeeded.
@@ -3383,12 +3390,17 @@ class AutoPipetteService:
         new_client = WebSocketClient(self.uri)
         for method, callback in existing_handlers.items():
             new_client.register_handler(method, callback)
+        for connect_callback in self.client.connect_callbacks:
+            new_client.on_connect(connect_callback)
+        # Before start: the callbacks send on the new client as it connects.
+        # The stopped old one is no use even if this connect times out, since
+        # the new one keeps retrying.
+        self.client = new_client
+        if self.moonraker_state is not None:
+            self.moonraker_state.client = new_client
         new_client.start()
 
         if new_client.wait_for_connection(timeout=10):
-            self.client = new_client
-            if self.moonraker_state is not None:
-                self.moonraker_state.client = new_client
             return CommandResult(
                 ok=True,
                 message="WebSocket reconnected.",
@@ -4824,12 +4836,17 @@ class AutoPipetteService:
         Returns:
             `RunStatus.to_dict`, plus ``homing_invalidated`` and
             ``last_job`` (``{filename, state, message}`` for the last
-            immediate job Klipper finished, or None while one is pending).
+            immediate job Klipper finished, or None while one is pending),
+            ``klippy_state`` (``ready``, ``shutdown``, ``disconnected``...;
+            None without a Moonraker connection) and ``klippy_message``.
         """
+        state = self.moonraker_state
         return {
             **self._current.to_dict(),
             "homing_invalidated": self._homing_invalidated,
             "last_job": self._last_job,
+            "klippy_state": state.klippy_state if state is not None else None,
+            "klippy_message": state.klippy_message if state is not None else "",
         }
 
     @property
@@ -4997,6 +5014,36 @@ class AutoPipetteService:
                 self._apply_job_finished(filename, status), self._loop
             )
 
+    def _settle_job_from_history(self) -> None:
+        """Settle a pending job that finished while Moonraker was unreachable.
+
+        Its ``notify_history_changed`` went to no connection, so the newest
+        history entry is read on reconnect instead (issue #258). Runs on the
+        client's connect thread.
+        """
+        if self._pending_job is None or self.client is None or self._loop is None:
+            return
+        try:
+            response = self.client.send_jsonrpc(
+                self.mrr.server_history_list(limit=1, order="desc")
+            )
+        except Exception:
+            logger.warning("Could not read Moonraker's job history", exc_info=True)
+            return
+        jobs = as_dict(response.get("result")).get("jobs")
+        if not isinstance(jobs, list) or not jobs:
+            return
+        job = as_dict(cast("list[Any]", jobs)[0])
+        filename, status = job.get("filename"), job.get("status")
+        if (
+            isinstance(filename, str)
+            and isinstance(status, str)
+            and status != "in_progress"
+        ):
+            asyncio.run_coroutine_threadsafe(
+                self._apply_job_finished(filename, status), self._loop
+            )
+
     async def _apply_job_finished(self, filename: str, status: str) -> None:
         """Settle the pending immediate job, if this finished job is it.
 
@@ -5020,6 +5067,16 @@ class AutoPipetteService:
             if status == "completed" and job.on_complete is not None:
                 job.on_complete()
             self._broadcast_status()
+
+    def _handle_klippy_state_change(self, new_state: str) -> None:
+        """Push a Klippy state change (issue #258), from the client's thread.
+
+        Args:
+            new_state: Klippy's new state (unused: the status reads it).
+        """
+        del new_state
+        if self._loop is not None:
+            self._loop.call_soon_threadsafe(self._broadcast_status)
 
     def _broadcast_status(self) -> None:
         """Push the current run status to control-plane clients, if wired up."""

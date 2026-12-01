@@ -112,6 +112,8 @@ class RemoteTapShell(Cmd):
         # the run (every immediate job ends in one) stays quiet.
         self._last_run_alert: tuple[Any, Any] | None = None
         self._last_job: dict[str, Any] = {}
+        # Klippy's last state (issue #258); "ready" so startup stays quiet.
+        self._last_klippy_state: Any = "ready"
 
     # ==================== lifecycle ====================
 
@@ -149,7 +151,8 @@ class RemoteTapShell(Cmd):
         """Show a live run-status update without disrupting the prompt.
 
         Also shows a failed ``last_job`` (an immediate job, e.g. ``home all``,
-        that Klipper ended in ``error``/``cancelled``) with Klipper's message.
+        that Klipper ended in ``error``/``cancelled``) with Klipper's message,
+        and Klippy leaving or regaining ``ready`` (``klippy_state``).
 
         Args:
             params: `{"status", "message", "run_id", "filename", "last_job",
@@ -163,6 +166,11 @@ class RemoteTapShell(Cmd):
         if (status, message) != self._last_run_alert:
             self._last_run_alert = (status, message)
             self.add_alert(msg=f"[run:{status}] {message}")
+        klippy = notification.get("klippy_state")
+        if klippy is not None and klippy != self._last_klippy_state:
+            self._last_klippy_state = klippy
+            reason = notification.get("klippy_message") or ""
+            self.add_alert(msg=f"[klipper:{klippy}] {reason}".rstrip())
         job = as_dict(notification.get("last_job"))
         if job == self._last_job:
             return
