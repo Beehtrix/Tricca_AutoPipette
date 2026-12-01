@@ -63,3 +63,19 @@ def test_cancel_cancels_the_run(
 
     with page.expect_request("**/run/cancel"):
         page.click("#pauseCancelBtn")
+
+
+def test_home_is_disabled_until_the_run_ends(
+    page: Page,
+    live_kiosk_server: LiveKioskServer,
+    live_control_plane: LiveControlPlane,
+) -> None:
+    # Homing would replace the paused protocol (issue #263).
+    page.goto(live_kiosk_server.url)
+    expect(page.locator("#homeBtn")).to_be_enabled()
+
+    _push_paused(live_control_plane, "Paused: press Resume to continue")
+    expect(page.locator("#homeBtn")).to_be_disabled()
+
+    live_control_plane.service._end_run("error", "Print job cancelled")
+    expect(page.locator("#homeBtn")).to_be_enabled()
