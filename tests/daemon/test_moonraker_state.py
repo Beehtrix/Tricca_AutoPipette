@@ -379,6 +379,42 @@ class TestKlipperRestart:
         assert not tracker.is_homed()
 
 
+class TestReconnect:
+    """A new Moonraker connection carries no subscription (issue #258)."""
+
+    def test_reconnect_resubscribes_and_applies_the_fresh_status(
+        self, fake_websocket_client: FakeWebSocketClient
+    ) -> None:
+        fake_websocket_client.queue_response({
+            "result": {"status": {"toolhead": {"homed_axes": "xyz"}}}
+        })
+        tracker = _tracker(fake_websocket_client)
+        tracker.start()
+        fake_websocket_client.queue_response({
+            "result": {"status": {"toolhead": {"homed_axes": ""}}}
+        })
+
+        fake_websocket_client.trigger_connect()
+
+        assert fake_websocket_client.sent_requests[-1]["method"] == (
+            "printer.objects.subscribe"
+        )
+        assert not tracker.is_homed()
+
+    def test_a_failed_subscribe_is_logged_not_raised(
+        self, fake_websocket_client: FakeWebSocketClient
+    ) -> None:
+        # Moonraker up, Klippy not: tapd must start and wait for klippy_ready.
+        fake_websocket_client.queue_response({
+            "error": {"message": "Klippy Host not connected"}
+        })
+        tracker = _tracker(fake_websocket_client)
+
+        tracker.start()
+
+        assert "notify_klippy_ready" in fake_websocket_client.handlers
+
+
 class TestPrintMessage:
     """``print_stats.message`` carries Klipper's error text (issue #150)."""
 

@@ -3366,8 +3366,8 @@ class AutoPipetteService:
 
         Closes the current connection, opens a new one to the same URI,
         and re-registers all previously registered notification handlers
-        (client-side only -- server-side subscriptions like
-        ``printer.objects.subscribe`` are not re-sent).
+        and ``on_connect`` callbacks, which renew server-side state such as
+        the status subscription on the new connection (issue #258).
 
         Returns:
             Result describing whether reconnection succeeded.
@@ -3383,12 +3383,17 @@ class AutoPipetteService:
         new_client = WebSocketClient(self.uri)
         for method, callback in existing_handlers.items():
             new_client.register_handler(method, callback)
+        for connect_callback in self.client.connect_callbacks:
+            new_client.on_connect(connect_callback)
+        # Before start: the callbacks send on the new client as it connects.
+        # The stopped old one is no use even if this connect times out, since
+        # the new one keeps retrying.
+        self.client = new_client
+        if self.moonraker_state is not None:
+            self.moonraker_state.client = new_client
         new_client.start()
 
         if new_client.wait_for_connection(timeout=10):
-            self.client = new_client
-            if self.moonraker_state is not None:
-                self.moonraker_state.client = new_client
             return CommandResult(
                 ok=True,
                 message="WebSocket reconnected.",

@@ -442,3 +442,51 @@ class TestConnectionDrop:
             assert response["result"] == {"ok": True}
         finally:
             client.stop()
+
+
+class TestOnConnect:
+    """`on_connect` callbacks run after every connection, off the loop (#258)."""
+
+    def test_callback_runs_per_connection_and_may_block_on_a_request(
+        self, real_server: ServerFactory
+    ) -> None:
+        """The first connection is dropped at once; the callback still runs
+
+        again on the second, and its blocking `send_jsonrpc` completes,
+        which it couldn't if it ran on the client's own event loop.
+        """
+        connection_count = 0
+
+        async def handler(websocket: ServerConnection) -> None:
+            nonlocal connection_count
+            connection_count += 1
+            if connection_count == 1:
+                await websocket.close()
+                return
+            async for raw in websocket:
+                data = json.loads(raw)
+                await websocket.send(
+                    json.dumps({"jsonrpc": "2.0", "id": data["id"], "result": "pong"})
+                )
+
+        url = real_server(handler)
+        client = WebSocketClient(url)
+        results: list[Any] = []
+        calls = 0
+
+        def on_connect() -> None:
+            nonlocal calls
+            calls += 1
+            if calls >= 2:
+                response = client.send_jsonrpc(
+                    {"jsonrpc": "2.0", "method": "ping", "id": f"c{calls}"},
+                    timeout=2.0,
+                )
+                results.append(response["result"])
+
+        client.on_connect(on_connect)
+        client.start()
+        try:
+            assert _poll_until(lambda: results == ["pong"])
+        finally:
+            client.stop()

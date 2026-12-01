@@ -309,15 +309,25 @@ class MoonrakerStateTracker:
         self.client.register_handler("notify_status_update", self._on_status_update)
         self.client.register_handler("notify_klippy_ready", self._on_klippy_ready)
         self._axis_config = None
+        # A new connection carries no subscription (issue #258).
+        self.client.on_connect(self._subscribe)
         self._subscribe()
 
     def _subscribe(self) -> None:
-        """Subscribe to the tracked objects and apply their current status."""
+        """Subscribe to the tracked objects and apply their current status.
+
+        A failure (Moonraker down, Klippy not ready) is logged, not raised:
+        the next connection or ``notify_klippy_ready`` subscribes again.
+        """
         # Not `request_sub_to_objs`: its allow-list drops `gcode_macro <name>`.
         request = self.mrr.gen_request(
             "printer.objects.subscribe", {"objects": SUBSCRIBED_OBJECTS}
         )
-        response = self.client.send_jsonrpc(request)
+        try:
+            response = self.client.send_jsonrpc(request)
+        except Exception:
+            logger.warning("Klipper status subscription failed", exc_info=True)
+            return
         result = as_dict(response.get("result"))
         status = as_dict(result.get("status"))
         self._apply_status(status)

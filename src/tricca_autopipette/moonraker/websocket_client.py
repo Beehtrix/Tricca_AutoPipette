@@ -296,6 +296,7 @@ class WebSocketClient:
         self.message_queue: Queue[QueuedMessage] = Queue()
         self._pending: dict[str, asyncio.Future[dict[str, Any]]] = {}
         self._handlers: dict[str, Callable[[Any], None]] = {}
+        self._connect_callbacks: list[Callable[[], None]] = []
 
     def __repr__(self) -> str:
         """Return string representation of WebSocketClient.
@@ -527,6 +528,10 @@ class WebSocketClient:
                         self.INITIAL_RECONNECT_DELAY
                     )  # Reset on success
                     self.logger.info("WebSocket connected successfully")
+                    for callback in self._connect_callbacks:
+                        # Own thread: a callback may block on send_jsonrpc,
+                        # whose response this loop has to receive.
+                        threading.Thread(target=callback, daemon=True).start()
 
                     # Run message receive loop
                     await self._receive_loop()
@@ -830,6 +835,27 @@ class WebSocketClient:
         """
         self.logger.debug(f"Registering handler for method: {method}")
         self._handlers[method] = callback
+
+    def on_connect(self, callback: Callable[[], None]) -> None:
+        """Call ``callback`` after every connection made from now on.
+
+        Server-side state such as Moonraker's object subscriptions belongs
+        to one connection, so a reconnect has to renew it (issue #258). Each
+        call runs on its own thread, so it may block on :meth:`send_jsonrpc`.
+
+        Args:
+            callback: Called with no arguments once per connection.
+
+        Example:
+            >>> client = WebSocketClient("ws://localhost:7125/websocket")
+            >>> client.on_connect(lambda: None)
+        """
+        self._connect_callbacks.append(callback)
+
+    @property
+    def connect_callbacks(self) -> list[Callable[[], None]]:
+        """The callbacks :meth:`on_connect` registered, for a new client."""
+        return list(self._connect_callbacks)
 
     def unregister_handler(self, method: str) -> None:
         """Remove handler for a notification method.
