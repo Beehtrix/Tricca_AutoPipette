@@ -10,7 +10,7 @@ stage-2 soft limits. Plate travel limits need no check here: tapd refuses an
 out-of-range ``plate_move`` before emitting it.
 
 Klipper stays the authority; this is advisory. It reads only the G-code tapd
-emits (``G1``, ``G90``/``G91``, ``G28``, ``PLATE_MOVE``, ``PLATES_IN``) and
+emits (``G1``, ``G90``/``G91``, ``G28``, ``PLATE_MOVE``, ``PLATES_OUT``) and
 assumes no G-code offset, so tapd's Z is raw Z.
 """
 
@@ -124,7 +124,7 @@ class InterlockModel:
             self._move({a[0].upper(): float(a[1:]) for a in args})
         elif command == "G28":
             self._home({a.upper() for a in args})
-        elif command in {"PLATE_MOVE", "PLATES_IN"}:
+        elif command in {"PLATE_MOVE", "PLATES_OUT"}:
             params = dict(a.split("=", 1) for a in args)
             moving = (
                 {params["PLATE"]: float(params["POS"])}

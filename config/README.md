@@ -401,9 +401,9 @@ drawer's travel, and tie a deck location to one:
 - tapd refuses to pipette, pick up or drop a tip at a linked location unless it
   knows the drawer is at that stop: a homed plate's live position from Klipper
   at the start of each command or protocol, then whatever earlier
-  `plate_move`/`plates_in`/`home` lines in the same protocol left it at.
+  `plate_move`/`plates_out`/`home` lines in the same protocol left it at.
 - Move a drawer with `plate_move <plate> <stop|mm> [--speed <mm/s>]` (the plate
-  by name, or its axis letter), retract all with `plates_in`, and check them
+  by name, or its axis letter), send them all out to the load spot (0) with `plates_out`, and check them
   with `plates`.
 
 ## Customization

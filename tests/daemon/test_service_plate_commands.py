@@ -1,4 +1,4 @@
-"""Plate commands: ``plate_move``, ``plates_in``, ``plates`` (issue #143, TAP-4).
+"""Plate commands: ``plate_move``, ``plates_out``, ``plates`` (issue #143, TAP-4).
 
 Klipper is faked at the Moonraker boundary (``FakeMoonrakerState``: axis
 config, homed plates, live axis positions); G-code is read back through
@@ -271,11 +271,11 @@ class TestRelativePlateMove:
 
 
 class TestPlatesIn:
-    def test_emits_plates_in_and_models_every_plate_in(
+    def test_emits_plates_out_and_models_every_plate_in(
         self, svc: AutoPipetteService
     ) -> None:
-        gcode = emitted(svc, svc.plates_in)
-        assert gcode == [*RAISE, "PLATES_IN\n"]
+        gcode = emitted(svc, svc.plates_out)
+        assert gcode == [*RAISE, "PLATES_OUT\n"]
         assert model(svc) == {"plate1": 0.0, "plate2": 0.0}
 
     def test_needs_every_plate_homed(
@@ -283,17 +283,17 @@ class TestPlatesIn:
     ) -> None:
         fake.homed_plates = {"plate2"}
         with pytest.raises(NotHomedError, match="plate1 not homed"):
-            svc.plates_in()
+            svc.plates_out()
 
     def test_not_configured(self, service: AutoPipetteService) -> None:
         with pytest.raises(ValueError, match="No plates configured"):
-            service.plates_in()
+            service.plates_out()
 
 
 class TestRaisesTheTipFirst:
     """D49: a plate move raises the tip to z_safe unless Z is known safe."""
 
-    @pytest.mark.parametrize("command", ["plate_move", "plates_in"])
+    @pytest.mark.parametrize("command", ["plate_move", "plates_out"])
     def test_skipped_when_live_z_is_already_safe(
         self,
         svc: AutoPipetteService,
@@ -307,9 +307,9 @@ class TestRaisesTheTipFirst:
             monkeypatch,
             (lambda: svc.plate_move(move("plate2", "load")))
             if command == "plate_move"
-            else svc.plates_in,
+            else svc.plates_out,
         )
-        assert gcode[-1].startswith(("PLATE_MOVE", "PLATES_IN"))
+        assert gcode[-1].startswith(("PLATE_MOVE", "PLATES_OUT"))
         assert not any(g.startswith(("G1", "G90")) for g in gcode)
 
     def test_raised_when_live_z_is_below_z_safe(
@@ -319,8 +319,8 @@ class TestRaisesTheTipFirst:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         fake.positions = {"Z": 5.0}
-        gcode = interactive(svc, monkeypatch, svc.plates_in)
-        assert gcode == [*RAISE, "PLATES_IN\n"]
+        gcode = interactive(svc, monkeypatch, svc.plates_out)
+        assert gcode == [*RAISE, "PLATES_OUT\n"]
 
     def test_raised_to_the_configured_z_safe(
         self,
@@ -330,8 +330,8 @@ class TestRaisesTheTipFirst:
     ) -> None:
         fake.axis_config = replace(AXES, z_safe=2.5)  # type: ignore[misc]
         fake.positions = {"Z": 7.0}
-        gcode = interactive(svc, monkeypatch, svc.plates_in)
-        assert gcode == ["G90\n", "G1 Z2.5 F12000.0\n", "PLATES_IN\n"]
+        gcode = interactive(svc, monkeypatch, svc.plates_out)
+        assert gcode == ["G90\n", "G1 Z2.5 F12000.0\n", "PLATES_OUT\n"]
 
     def test_never_lowers_a_tip_already_above_z_safe(
         self,
@@ -341,8 +341,8 @@ class TestRaisesTheTipFirst:
     ) -> None:
         fake.axis_config = replace(AXES, z_safe=2.5)  # type: ignore[misc]
         fake.positions = {"Z": 1.0}
-        gcode = interactive(svc, monkeypatch, svc.plates_in)
-        assert gcode == ["PLATES_IN\n"]
+        gcode = interactive(svc, monkeypatch, svc.plates_out)
+        assert gcode == ["PLATES_OUT\n"]
 
     def test_raised_to_z0_when_z_safe_is_unknown(
         self,
@@ -352,14 +352,14 @@ class TestRaisesTheTipFirst:
     ) -> None:
         fake.axis_config = replace(AXES, z_safe=None)  # type: ignore[misc]
         fake.positions = {"Z": 7.0}
-        gcode = interactive(svc, monkeypatch, svc.plates_in)
-        assert gcode == [*RAISE, "PLATES_IN\n"]
+        gcode = interactive(svc, monkeypatch, svc.plates_out)
+        assert gcode == [*RAISE, "PLATES_OUT\n"]
 
     def test_raised_when_live_z_is_unknown(
         self, svc: AutoPipetteService, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        gcode = interactive(svc, monkeypatch, svc.plates_in)
-        assert gcode == [*RAISE, "PLATES_IN\n"]
+        gcode = interactive(svc, monkeypatch, svc.plates_out)
+        assert gcode == [*RAISE, "PLATES_OUT\n"]
 
     def test_always_raised_in_a_batch(
         self, svc: AutoPipetteService, fake: FakeMoonrakerState
@@ -367,7 +367,7 @@ class TestRaisesTheTipFirst:
         # Live Z is where the tip was before the protocol, not where its
         # earlier lines leave it.
         fake.positions = {"Z": 0.0}
-        assert emitted(svc, svc.plates_in) == [*RAISE, "PLATES_IN\n"]
+        assert emitted(svc, svc.plates_out) == [*RAISE, "PLATES_OUT\n"]
 
     def test_refused_before_raising_when_z_is_not_homed(
         self, svc: AutoPipetteService, fake: FakeMoonrakerState
@@ -375,7 +375,7 @@ class TestRaisesTheTipFirst:
         fake.set_homed(False)
         gcode: list[GCode] = []
         with pytest.raises(NotHomedError, match="Z not homed"):
-            gcode = emitted(svc, svc.plates_in)
+            gcode = emitted(svc, svc.plates_out)
         assert gcode == []
 
 
@@ -384,7 +384,7 @@ class TestHomingUpdatesTheModel:
         ("motors", "expected"),
         [("plates", {"plate1": 0.0, "plate2": 0.0}), ("v", {"plate2": 0.0})],
     )
-    def test_plate_homing_leaves_plates_in(
+    def test_plate_homing_leaves_plates_out(
         self, svc: AutoPipetteService, motors: str, expected: dict[str, float]
     ) -> None:
         emitted(svc, lambda: svc.home(HomeArgs(motors)))
@@ -451,8 +451,8 @@ class TestPlatesStatus:
             ]
         }
 
-    @pytest.mark.parametrize(("pos", "stop"), [(0.0, "in"), (350.0, "out")])
-    def test_ends_of_travel_read_in_and_out_without_a_named_stop(
+    @pytest.mark.parametrize(("pos", "stop"), [(0.0, "out"), (350.0, "in")])
+    def test_ends_of_travel_read_out_and_in_without_a_named_stop(
         self, svc: AutoPipetteService, fake: FakeMoonrakerState, pos: float, stop: str
     ) -> None:
         fake.positions = {"U": pos}
@@ -488,7 +488,7 @@ class TestProtocolFile:
         self._protocol(
             tmp_path,
             monkeypatch,
-            "plates_in\nplate_move V work_b --speed 30\nmove_loc sample_plate\n",
+            "plates_out\nplate_move V work_b --speed 30\nmove_loc sample_plate\n",
         )
         # move_loc would raise DrawerNotAtStopError had plate_move not
         # updated the compile-time model.
@@ -553,7 +553,7 @@ def test_plate_emissions_match_the_golden_file(svc: AutoPipetteService) -> None:
     """Every plate-command emission, byte for byte (issue #143).
 
     The golden was written by hand from the Klipper <-> tapd contract
-    (umbrella §6.3; ``plate-macros.cfg``'s ``PLATE_MOVE``/``PLATES_IN``
+    (umbrella §6.3; ``plate-macros.cfg``'s ``PLATE_MOVE``/``PLATES_OUT``
     parameters), not captured from the code.
     """
     gcode = emitted(
@@ -565,7 +565,7 @@ def test_plate_emissions_match_the_golden_file(svc: AutoPipetteService) -> None:
             svc.plate_move(move("plate1", "0", 25.5)),
             svc.plate_move(move("plate1", "10", rel=True)),
             svc.plate_move(move("U", "-2.5", 5, rel=True)),
-            svc.plates_in(),
+            svc.plates_out(),
         ),
     )
     assert "".join(gcode) == GOLDEN.read_text(encoding="utf-8")

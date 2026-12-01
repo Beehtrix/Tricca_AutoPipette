@@ -691,7 +691,10 @@ class TAPCmdParsers:
     parser_plate_move.add_argument(
         "target",
         type=str,
-        help="A stop from the locations file's drawers block, or mm (0 = in)",
+        help=(
+            "A stop from the locations file's drawers block, or mm "
+            "(0 = out, the load spot)"
+        ),
     )
     parser_plate_move.add_argument(
         "--speed",

@@ -72,7 +72,7 @@ class TestPlateMoves:
         model = homed()
         assert model.check(["PLATE_MOVE PLATE=plate1 POS=100.0\n"]) == []
         assert model.check(["G1 Z5\n"])[0][0] == "error"
-        assert model.check(["G1 Z0\n", "PLATES_IN\n", "G1 Z5\n"]) == []
+        assert model.check(["G1 Z0\n", "PLATES_OUT\n", "G1 Z5\n"]) == []
 
     def test_homing_a_plate_with_the_tip_low_is_refused(self) -> None:
         model = homed()

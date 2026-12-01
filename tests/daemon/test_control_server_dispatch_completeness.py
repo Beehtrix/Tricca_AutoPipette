@@ -67,7 +67,7 @@ _BUILDER_CALLS: list[tuple[str, tuple[Any, ...]]] = [
     ("move_loc", (MoveLocArgs(name_loc="bench", row=None, col=None),)),
     ("move_rel", (MoveRelArgs(x=1.0, y=0.0, z=0.0),)),
     ("plate_move", (PlateMoveArgs(plate="plate1", target="0", speed=None),)),
-    ("plates_in", ()),
+    ("plates_out", ()),
     ("plates", ()),
     (
         "aspirate",

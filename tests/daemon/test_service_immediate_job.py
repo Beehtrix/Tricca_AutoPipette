@@ -102,7 +102,7 @@ def test_the_history_handler_is_registered_on_connect(
 
 
 @pytest.mark.parametrize("home", ["all", None])
-def test_a_completed_full_home_clears_the_flag_and_models_plates_in(
+def test_a_completed_full_home_clears_the_flag_and_models_plates_out(
     svc: AutoPipetteService, pushes: list[dict[str, Any]], home: str | None
 ) -> None:
     svc.init() if home is None else svc.home(HomeArgs(home))
@@ -137,7 +137,7 @@ def test_a_failed_full_home_leaves_the_flag_and_reports_klipper(
     assert svc.status_dict()["last_job"] == expected
 
 
-def test_a_completed_plate_home_models_only_those_plates_in(
+def test_a_completed_plate_home_models_only_those_plates_out(
     svc: AutoPipetteService,
 ) -> None:
     result = svc.home(HomeArgs("plate1"))
@@ -278,7 +278,7 @@ PLATE_COMMANDS: dict[
         lambda s: s.plate_move(PlateMoveArgs("plate1", "5", None, rel=True)),
         {"plate1": 15.0},
     ),
-    "plates_in": (lambda s: s.plates_in(), {"plate1": 0.0}),
+    "plates_out": (lambda s: s.plates_out(), {"plate1": 0.0}),
 }
 
 

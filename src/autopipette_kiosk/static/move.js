@@ -2,7 +2,7 @@
 // named-location move -- three thin adapters over the daemon's
 // movement.move/move_loc/move_rel RPCs (via /move, /move_loc, /move_rel),
 // a plate drawer jog column beside Z (issue #215: /plate_move with --rel,
-// /plates_in, /plates; hidden with no plates configured),
+// /plates_out, /plates; hidden with no plates configured),
 // plus the live position/homed banner relayed over the shared /ws/status
 // stream app.js already owns (App.onStatus).
 //
@@ -200,9 +200,9 @@
     });
   });
 
-  document.getElementById('platesInBtn').addEventListener('click', async () => {
+  document.getElementById('platesOutBtn').addEventListener('click', async () => {
     if (running) return;
-    await postMove('/plates_in', {}, document.getElementById('moveJogFeedback'));
+    await postMove('/plates_out', {}, document.getElementById('moveJogFeedback'));
     loadPlates();
   });
 

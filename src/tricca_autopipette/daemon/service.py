@@ -424,7 +424,7 @@ _KIOSK_COMMANDS = frozenset({
     "move_loc",
     "move_rel",
     "plate_move",
-    "plates_in",
+    "plates_out",
     "aspirate",
     "dispense",
     "pipette",
@@ -1086,7 +1086,7 @@ class AutoPipetteService:
 
         Returns immediately; the job's outcome arrives later as
         ``last_job`` (issue #187). Only a completed job clears
-        ``_homing_invalidated`` and models the plates in.
+        ``_homing_invalidated`` and models the plates out.
 
         Returns:
             Result saying homing has started.
@@ -1103,13 +1103,13 @@ class AutoPipetteService:
     def _full_home_complete(self) -> None:
         """A full home finished: homing is trustworthy and the plates are in."""
         self._homing_invalidated = False
-        self._model_plates_in(p.name for p in self.axis_config.plates)
+        self._model_plates_out(p.name for p in self.axis_config.plates)
 
-    def _model_plates_in(self, plates: Iterable[str]) -> None:
-        """Record plates as in (0 mm) in the compile-time drawer model.
+    def _model_plates_out(self, plates: Iterable[str]) -> None:
+        """Record plates as out (0 mm) in the compile-time drawer model.
 
         Where homing (``HOME_PLATE``, also run by bare ``G28``'s
-        ``[homing_override]``) and ``PLATES_IN`` leave them.
+        ``[homing_override]``) and ``PLATES_OUT`` leave them.
 
         Args:
             plates: Plate names.
@@ -1212,7 +1212,7 @@ class AutoPipetteService:
             self.output_gcode(
                 autopipette.get_gcode(),
                 f"home_{name}.gcode",
-                on_complete=lambda: self._model_plates_in(plates),
+                on_complete=lambda: self._model_plates_out(plates),
             )
             return CommandResult(
                 ok=True, message=f"Homing {', '.join(plates)} started."
@@ -1319,7 +1319,7 @@ class AutoPipetteService:
     def _raise_tip_for_plates(self) -> None:
         """Raise the tip to ``z_safe`` unless Z is known to be there (D49).
 
-        Klipper refuses ``PLATE_MOVE``/``PLATES_IN`` with the tip below
+        Klipper refuses ``PLATE_MOVE``/``PLATES_OUT`` with the tip below
         ``z_safe`` (raw Z > ``z_safe``; Z0 is fully raised). Known Z is live
         ``gcode_move`` Z, outside a batch only: in a protocol or dry run
         live Z is where the tip was before the batch, not where its earlier
@@ -1439,11 +1439,11 @@ class AutoPipetteService:
             ok=True, message=f"Moving {plate.name} to {position:g} mm."
         )
 
-    def plates_in(self) -> CommandResult:
-        """Move every plate drawer in (``PLATES_IN``).
+    def plates_out(self) -> CommandResult:
+        """Move every plate drawer out (``PLATES_OUT``).
 
         Klipper's macro moves every plate, so every plate must be homed.
-        Raises the tip to ``z_safe`` first, and models every plate in, like
+        Raises the tip to ``z_safe`` first, and models every plate out, like
         :meth:`plate_move`.
 
         Returns:
@@ -1456,14 +1456,14 @@ class AutoPipetteService:
         names = [p.name for p in self.axis_config.plates]
         if not names:
             raise ValueError(_NO_PLATES_MSG)
-        self.require_plates_homed("plates_in", names)
+        self.require_plates_homed("plates_out", names)
         self._raise_tip_for_plates()
-        self._autopipette.plates_in()
+        self._autopipette.plates_out()
         self.output_gcode(
             self._autopipette.get_gcode(),
-            on_complete=lambda: self._model_plates_in(names),
+            on_complete=lambda: self._model_plates_out(names),
         )
-        return CommandResult(ok=True, message="Moving every plate in.")
+        return CommandResult(ok=True, message="Moving every plate out.")
 
     def plates(self) -> CommandResult:
         """Report each plate drawer's live state, as Klipper reports it.
@@ -1471,8 +1471,8 @@ class AutoPipetteService:
         Returns:
             Result with ``data["plates"]``: per plate ``name``, ``letter``,
             ``homed``, ``position`` (mm, None if unknown), ``stop`` (the
-            nearest named stop within ``park_tol``, else ``in``/``out`` at
-            an end of travel, else None) and ``tip_safe`` (homed and within
+            nearest named stop within ``park_tol``, else ``out`` at 0 or
+            ``in`` at ``position_max``, else None) and ``tip_safe`` (homed and within
             ``park_tol`` of one of Klipper's tip-safe positions, interlock
             rule I2). ``ok=False`` with no plates configured.
         """
@@ -1490,7 +1490,7 @@ class AutoPipetteService:
             tip_safe = False
             if position is not None:
                 drawer = drawers.get(plate.name)
-                ends = {"in": 0.0, "out": plate.position_max}
+                ends = {"out": 0.0, "in": plate.position_max}
                 # A named stop wins; the ends of travel are the fallback.
                 for stops in (drawer.stops if drawer is not None else {}, ends):
                     near = [
@@ -5218,7 +5218,7 @@ _LINE_DISPATCH: dict[str, _LineCommand] = {
     "plate_move": _LineCommand(
         TAPCmdParsers.parser_plate_move, PlateMoveArgs, AutoPipetteService.plate_move
     ),
-    "plates_in": _LineCommand(None, None, AutoPipetteService.plates_in),
+    "plates_out": _LineCommand(None, None, AutoPipetteService.plates_out),
     "aspirate": _LineCommand(
         TAPCmdParsers.parser_aspirate, AspirateArgs, AutoPipetteService.aspirate
     ),

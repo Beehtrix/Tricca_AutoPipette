@@ -115,10 +115,11 @@ _COMMANDS: list[_CommandDoc] = [
     _CommandDoc("move_rel", parser=TAPCmdParsers.parser_move_rel),
     _CommandDoc("plate_move", parser=TAPCmdParsers.parser_plate_move),
     _CommandDoc(
-        "plates_in",
+        "plates_out",
         manual_usage=(
-            "Usage: plates_in\n\n"
-            "Move every plate drawer in (Klipper's PLATES_IN). Needs Z and "
+            "Usage: plates_out\n\n"
+            "Move every plate drawer out to 0, the load spot (Klipper's "
+            "PLATES_OUT). Needs Z and "
             "every plate homed; raises the tip to z_safe first if it is below it."
         ),
     ),

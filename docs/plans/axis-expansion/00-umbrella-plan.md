@@ -268,7 +268,7 @@ The interface between WP2 (Klipper) and WP4 (tapd). Both sides must match it exa
 | `G28 <U|V|W|A|B|C…>` | Named plates (requires Z homed and raised) | 1 |
 | `G28 P` | Plunger | 1 |
 | `HOME_PLATE PLATE=plateN`, `HOME_PLATES`, `HOME_PIPETTE` | Same as the `G28` forms | 1 |
-| `PLATE_MOVE PLATE=plateN POS=<mm> [SPEED=<mm/s>]`, `PLATE_IN`, `PLATE_OUT`, `PLATES_IN` | Plate motion through the interlock | 1 |
+| `PLATE_MOVE PLATE=plateN POS=<mm> [SPEED=<mm/s>]`, `PLATE_OUT` (to 0, the load spot), `PLATE_IN` (to `position_max`), `PLATES_OUT` | Plate motion through the interlock (renamed 2026-12-01, issue #255: 0 is "out") | 1 |
 | `QUERY_PLATES` | Text report (humans). tapd reads state via Moonraker objects instead | 1 |
 | `G1 … U…C…` / `G1 … P…` | Allowed; same interlock | 1 |
 | `MANUAL_STEPPER STEPPER=pipette_stepper …` (no `SYNC=0`) | Today's tapd plunger commands | **1 only** |
@@ -354,14 +354,14 @@ E-tests (electrical) are in WP1, C-tests (offline config) in WP2, S-tests (softw
 | ID | Test | Pass criteria | Stage |
 |---|---|---|---|
 | M-01 | Pipette regression vs Phase 0 reference (`phase0-survey.md` §5) | Same plunger direction and distance per `MOVE`; same homing; servo reaches the same physical positions | 1 |
-| M-02 | Plate direction | `PLATE_OUT` moves out; `HOME_PLATE` moves in to the switch | 1 |
+| M-02 | Plate direction | `PLATE_IN` moves into the machine; `HOME_PLATE` moves out to the switch | 1 |
 | M-03 | Stage-1 cases C-02…C-13 and C-26…C-35 repeated with real homing (includes `RESUME`, `SET_GCODE_OFFSET … MOVE=1` and `STEPPER_BUZZ` refusals) | Same results; refused moves produce **no motion** | 1 |
 | M-04 | Bare `G28` | Z, X, Y, park, plates 1–6, plunger, in order | 1 |
 | M-05 | `M84` then `G1 U10` | Refused until re-homed | 1 |
 | M-06 | `SET_STEPPER_ENABLE STEPPER="manual_stepper plate1" ENABLE=1` then `G1 U10` | Refused | 1 |
 | M-07 | `FIRMWARE_RESTART` | Plates and plunger unhomed; P rebound | 1 |
 | M-08 | tapd end-to-end: existing protocol after `G28` | Completes; no interlock errors with plates parked in | 1 |
-| M-09 | Plate soft limits | `PLATE_OUT` stops at 350, short of the hard stop | 1 |
+| M-09 | Plate soft limits | `PLATE_IN` stops at `position_max`, short of the hard stop | 1 |
 | M-10 | Stage-1 cases C-14…C-25 repeated on hardware (C-17… are stage 2; see M-21) | Same results | 1 |
 | M-11 | Coordinated move: `G90` + `G1 Z<up 5> P<+1>` | Z and plunger start and stop together; travel matches a 1 mm `MANUAL_STEPPER MOVE` | 1 |
 | M-12 | tapd plunger regression (aspirate/dispense/clear/home) with gravimetric spot-check at one volume | Same delivered volume within the pipette's current tolerance; no new klippy.log errors | 1 |

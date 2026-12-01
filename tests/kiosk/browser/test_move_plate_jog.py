@@ -1,6 +1,6 @@
 """Real-browser coverage of the Move page's plate jog column (issue #215).
 
-The `/plate_move`/`/plates_in`/`/plates` routes' status mapping is covered at
+The `/plate_move`/`/plates_out`/`/plates` routes' status mapping is covered at
 the HTTP level in `tests/kiosk/test_move.py`; this file proves the selector,
 the arrow signs, the refusal message, the hidden column and the live readout.
 """
@@ -77,8 +77,8 @@ def test_selector_lists_plates_and_remembers_the_choice(
     expect(page.locator('.plate-sel-btn[data-plate="plate2"]')).to_have_class(ACTIVE)
 
 
-@pytest.mark.parametrize(("button", "sign"), [(".plate-in", -1), (".plate-out", 1)])
-def test_top_arrow_jogs_in_and_bottom_out_by_the_shared_step(
+@pytest.mark.parametrize(("button", "sign"), [(".plate-out", -1), (".plate-in", 1)])
+def test_top_arrow_jogs_out_and_bottom_in_by_the_shared_step(
     page: Page,
     live_kiosk_server: LiveKioskServer,
     live_control_plane: LiveControlPlane,
@@ -113,16 +113,16 @@ def test_a_refused_jog_shows_the_daemons_reason(
     expect(feedback).to_contain_text(re.compile(r"not homed", re.I))
 
 
-def test_plates_in_button(
+def test_plates_out_button(
     page: Page, live_kiosk_server: LiveKioskServer, live_control_plane: LiveControlPlane
 ) -> None:
     _with_plates(live_control_plane)
     _open_move(page, live_kiosk_server)
 
-    with page.expect_request("**/plates_in"):
-        page.click("#platesInBtn")
+    with page.expect_request("**/plates_out"):
+        page.click("#platesOutBtn")
 
-    expect(page.locator("#moveJogFeedback")).to_contain_text("every plate in")
+    expect(page.locator("#moveJogFeedback")).to_contain_text("every plate out")
 
 
 def test_readout_shows_the_stop_and_follows_the_status_push(
@@ -136,7 +136,7 @@ def test_readout_shows_the_stop_and_follows_the_status_push(
     _open_move(page, live_kiosk_server_with_moonraker)
 
     # From /plates, before any push.
-    expect(page.locator("#plateStopLive")).to_have_text("out")
+    expect(page.locator("#plateStopLive")).to_have_text("in")
     expect(page.locator("#platePosLive")).to_have_text("350.00")
 
     client.trigger_notification(

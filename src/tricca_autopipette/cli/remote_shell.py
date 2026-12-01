@@ -222,9 +222,9 @@ class RemoteTapShell(Cmd):
             self.requests.plate_move(args_from_namespace(PlateMoveArgs, args))
         )
 
-    def do_plates_in(self, _: Statement) -> None:
-        """Move every plate drawer in. Needs Z and every plate homed."""
-        self._call_and_print(self.requests.plates_in())
+    def do_plates_out(self, _: Statement) -> None:
+        """Move every plate drawer out. Needs Z and every plate homed."""
+        self._call_and_print(self.requests.plates_out())
 
     def do_plates(self, _: Statement) -> None:
         """Show each plate drawer: homed, position, stop, tip-safe."""

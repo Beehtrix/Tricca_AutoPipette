@@ -114,13 +114,13 @@ class ControlRequests(JsonRpcRequestBuilder):
         """
         return self.gen_request("movement.plate_move", dataclasses.asdict(args))
 
-    def plates_in(self) -> dict[str, Any]:
-        """Build a request to move every plate drawer in.
+    def plates_out(self) -> dict[str, Any]:
+        """Build a request to move every plate drawer out.
 
         Returns:
             Request to perform the move.
         """
-        return self.gen_request("movement.plates_in")
+        return self.gen_request("movement.plates_out")
 
     def plates(self) -> dict[str, Any]:
         """Build a request for each plate drawer's live status.

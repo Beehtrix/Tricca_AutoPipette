@@ -749,14 +749,14 @@ async def plate_move(req: PlateMoveRequest) -> MoveResult:
     )
 
 
-@app.post("/plates_in", response_model=MoveResult)
-async def plates_in() -> MoveResult:
-    """Move every plate drawer in via `movement.plates_in` (issue #215).
+@app.post("/plates_out", response_model=MoveResult)
+async def plates_out() -> MoveResult:
+    """Move every plate drawer out via `movement.plates_out` (issue #215).
 
     Returns:
         The move's message.
     """
-    return await _send_move(_control_requests.plates_in())
+    return await _send_move(_control_requests.plates_out())
 
 
 @app.get("/plates", response_model=CommandResultResponse)

@@ -92,7 +92,7 @@ def test_drawer_status_yes_no_render_without_markup() -> None:
             "letter": "A",
             "homed": True,
             "position": 0.0,
-            "stop": "in",
+            "stop": "out",
             "tip_safe": True,
         },
     ]
