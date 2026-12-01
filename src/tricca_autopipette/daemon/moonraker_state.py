@@ -519,7 +519,7 @@ class MoonrakerStateTracker:
     def print_message(self) -> str:
         """Klipper's error text for the current or last print.
 
-        ``print_stats.message``, else the last ``!! `` gcode response since
+        ``print_stats.message``, else the last ``"!! "`` gcode response since
         the print started (issue #187).
         """
         return self._print_message or self._gcode_error
