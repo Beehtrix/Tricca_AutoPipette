@@ -488,6 +488,10 @@ class MoonrakerStateTracker:
         """
         del params
         self._axis_config = None
+        # A restarted Klippy has homed nothing: drop the old state rather
+        # than trust it until the new snapshot arrives.
+        self._homed_axes = frozenset()
+        self._live.clear()
         self._set_klippy_state("ready", "")
         # Handlers run on the client's event loop, which send_jsonrpc waits on.
         self._spawn(self._subscribe)

@@ -510,6 +510,21 @@ class TestKlippyState:
         assert tracker.klippy_state == "disconnected"
         assert not tracker.is_homed()
 
+    def test_ready_reads_unhomed_until_the_new_snapshot_says_otherwise(
+        self, fake_websocket_client: FakeWebSocketClient
+    ) -> None:
+        # A restarted Klippy has homed nothing; the old state must not
+        # leak through before the fresh subscription answers.
+        tracker = self._homed(fake_websocket_client)
+        fake_websocket_client.queue_response({"error": {"message": "busy"}})
+
+        fake_websocket_client.trigger_notification("notify_klippy_ready", None)
+
+        assert tracker.klippy_state == "ready"
+        assert not tracker.is_homed()
+        assert not tracker.is_plate_homed("plate1")
+        assert tracker.axis_position("U") is None
+
     def test_ready_again_restores_the_fresh_status(
         self, fake_websocket_client: FakeWebSocketClient
     ) -> None:
