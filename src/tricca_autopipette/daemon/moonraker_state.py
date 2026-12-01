@@ -291,6 +291,9 @@ class MoonrakerStateTracker:
         self._homed_axes: frozenset[str] = frozenset()
         self._print_state: str = "standby"
         self._print_message: str = ""
+        #: Last "!! " gcode response since the print started: a failed
+        #: G28 under Mainsail's CANCEL_PRINT never reaches print_stats.
+        self._gcode_error: str = ""
         self._display_message: str = ""
         #: Klippy's ``webhooks.state``: ``ready``, ``startup``, ``shutdown``,
         #: ``error``, or ``disconnected`` (from Moonraker's notification).
@@ -314,6 +317,7 @@ class MoonrakerStateTracker:
         """
         self.client.register_handler("notify_status_update", self._on_status_update)
         self.client.register_handler("notify_klippy_ready", self._on_klippy_ready)
+        self.client.register_handler("notify_gcode_response", self._on_gcode_response)
         self.client.register_handler(
             "notify_klippy_shutdown",
             lambda _params: self._set_klippy_state("shutdown", self._klippy_message),
@@ -477,6 +481,16 @@ class MoonrakerStateTracker:
                 return AxisConfig()
         return self._axis_config
 
+    def _on_gcode_response(self, params: Any) -> None:  # ruff:ignore[any-type]
+        """Remember Klipper's last error line (``!! ...``).
+
+        Args:
+            params: ``[line]``, as Moonraker sends ``notify_gcode_response``.
+        """
+        for line in cast("list[Any]", params) if isinstance(params, list) else []:
+            if isinstance(line, str) and line.startswith("!! "):
+                self._gcode_error = line.removeprefix("!! ")
+
     def _on_klippy_ready(self, params: Any) -> None:  # ruff:ignore[any-type]
         """Drop the cached axis config; Klipper may have a new config file.
 
@@ -503,8 +517,12 @@ class MoonrakerStateTracker:
 
     @property
     def print_message(self) -> str:
-        """The last known ``print_stats.message`` (Klipper's error text)."""
-        return self._print_message
+        """Klipper's error text for the current or last print.
+
+        ``print_stats.message``, else the last ``!! `` gcode response since
+        the print started (issue #187).
+        """
+        return self._print_message or self._gcode_error
 
     @property
     def display_message(self) -> str:
@@ -600,6 +618,8 @@ class MoonrakerStateTracker:
             self._print_message = message
         new_state = print_stats.get("state")
         if isinstance(new_state, str) and new_state != self._print_state:
+            if new_state == "printing":
+                self._gcode_error = ""
             self._print_state = new_state
             for callback in self._print_state_callbacks:
                 callback(new_state)
