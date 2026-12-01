@@ -20,6 +20,7 @@ via :meth:`MoonrakerStateTracker.load_tip_liquid_state` /
 from __future__ import annotations
 
 import logging
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, cast
@@ -269,15 +270,23 @@ class MoonrakerStateTracker:
             requests.
     """
 
-    def __init__(self, client: WebSocketClient, mrr: MoonrakerRequests) -> None:
+    def __init__(
+        self,
+        client: WebSocketClient,
+        mrr: MoonrakerRequests,
+        spawn: Callable[[Callable[[], None]], None] | None = None,
+    ) -> None:
         """Initialize the tracker against an already-constructed client.
 
         Args:
             client: WebSocket client connected (or connecting) to Moonraker.
             mrr: Moonraker request builder.
+            spawn: Runs work off the client's event-loop thread (default: a
+                daemon thread). Tests pass one that runs it inline.
         """
         self.client = client
         self.mrr = mrr
+        self._spawn = spawn or _start_daemon_thread
         self._homed_axes: frozenset[str] = frozenset()
         self._print_state: str = "standby"
         self._print_message: str = ""
@@ -304,6 +313,10 @@ class MoonrakerStateTracker:
         self.client.register_handler("notify_klippy_ready", self._on_klippy_ready)
         self.client.register_handler("notify_gcode_response", self._on_gcode_response)
         self._axis_config = None
+        self._subscribe()
+
+    def _subscribe(self) -> None:
+        """Subscribe to the tracked objects and apply their current status."""
         # Not `request_sub_to_objs`: its allow-list drops `gcode_macro <name>`.
         request = self.mrr.gen_request(
             "printer.objects.subscribe", {"objects": SUBSCRIBED_OBJECTS}
@@ -403,11 +416,16 @@ class MoonrakerStateTracker:
     def _on_klippy_ready(self, params: Any) -> None:  # ruff:ignore[any-type]
         """Drop the cached axis config; Klipper may have a new config file.
 
+        Klipper's restart also dropped Moonraker's status subscription, so
+        it is renewed too, or every live field stays frozen at the restart.
+
         Args:
             params: Notification params (unused).
         """
         del params
         self._axis_config = None
+        # Handlers run on the client's event loop, which send_jsonrpc waits on.
+        self._spawn(self._subscribe)
 
     @property
     def print_state(self) -> str:
@@ -611,3 +629,7 @@ class MoonrakerStateTracker:
                 DB_NAMESPACE, DB_KEY_TIP_PRESENCE, snapshot
             )
         )
+
+
+def _start_daemon_thread(work: Callable[[], None]) -> None:
+    threading.Thread(target=work, daemon=True).start()
