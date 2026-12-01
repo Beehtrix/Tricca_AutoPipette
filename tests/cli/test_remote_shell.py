@@ -317,6 +317,25 @@ class TestLastJobAlert:
         assert len(shell._alert_queue) == before
 
 
+class TestKlippyStateAlert:
+    """Klipper leaving or regaining ``ready`` reaches ``tap`` (issue #258)."""
+
+    def test_a_shutdown_and_recovery_are_each_shown_once(
+        self, shell: RemoteTapShell
+    ) -> None:
+        idle = {"status": "idle", "message": "", "klippy_state": "ready"}
+        shell._on_run_status(idle)
+        before = len(shell._alert_queue)
+        down = {**idle, "klippy_state": "shutdown", "klippy_message": "Emergency stop"}
+
+        shell._on_run_status(down)
+        shell._on_run_status(down)
+        shell._on_run_status(idle)
+
+        alerts = [a.msg for a in list(shell._alert_queue)[before:]]
+        assert alerts == ["[klipper:shutdown] Emergency stop", "[klipper:ready]"]
+
+
 class TestValidateCommand:
     """Issue #36: `validate <file>` dry-runs a protocol over the control plane."""
 

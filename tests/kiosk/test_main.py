@@ -29,6 +29,7 @@ from support.polling import poll_until
 
 from autopipette_kiosk import main as kiosk_main
 from tricca_autopipette.core.pipette_constants import DefaultPaths
+from tricca_autopipette.daemon.service import AutoPipetteService, CommandResult
 
 
 class TestConnectionLifecycle:
@@ -48,6 +49,26 @@ class TestConnectionLifecycle:
         server = live_control_plane._server  # pyright: ignore[reportPrivateUsage]
         assert server is not None
         assert "kiosk" in server._clients.values()  # pyright: ignore[reportPrivateUsage]
+
+    def test_a_reconnect_to_tapd_subscribes_to_live_updates_again(
+        self, kiosk_client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A tapd restart drops the relay `lifespan` asked for (issue #258)."""
+        del kiosk_client
+        calls: list[str] = []
+
+        def record(_self: AutoPipetteService, method: str) -> CommandResult:
+            calls.append(method)
+            return CommandResult(ok=True, message="")
+
+        monkeypatch.setattr(AutoPipetteService, "subscribe_raw", record)
+        client = kiosk_main._control_client
+        assert client is not None
+
+        for callback in client.connect_callbacks:
+            callback()
+
+        assert calls == ["notify_status_update"]
 
 
 class TestProtocolListing:
@@ -749,6 +770,40 @@ class TestRunResumeAndCancel:
 
             assert ws.receive_json()["last_job"] == job
 
+    def test_a_klipper_shutdown_reaches_the_browser_and_reads_unhomed(
+        self, kiosk_client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Klipper sends nothing while shut down, so the last relayed
+        # homed state can't be trusted (issue #258).
+        monkeypatch.setattr(
+            kiosk_main,
+            "_current_toolhead",
+            {"position": [1, 2, 3], "homed_axes": "xyz"},
+        )
+        monkeypatch.setattr(
+            kiosk_main,
+            "_live_axes",
+            {
+                "gcode_macro _PLATE_STATE": {"plate1": 1},
+                "stepper_enable": {"steppers": {"manual_stepper plate1": True}},
+            },
+        )
+        with kiosk_client.websocket_connect("/ws/status") as ws:
+            assert ws.receive_json()["toolhead"]["homed_axes"] == "xyz"
+
+            kiosk_main._on_run_status_notification({
+                "status": "idle",
+                "message": "",
+                "klippy_state": "shutdown",
+                "klippy_message": "Emergency stop",
+            })
+
+            pushed = ws.receive_json()
+            assert pushed["klippy_state"] == "shutdown"
+            assert pushed["klippy_message"] == "Emergency stop"
+            assert pushed["toolhead"]["homed_axes"] == ""
+            assert pushed["plate_axes"] == {"positions": {}, "homed": {}}
+
 
 class TestStatusEndpoint:
     def test_idle_by_default(self, kiosk_client: TestClient) -> None:
@@ -761,6 +816,8 @@ class TestStatusEndpoint:
             "progress": None,
             "started": False,
             "last_job": None,
+            "klippy_state": None,
+            "klippy_message": "",
         }
 
     def test_reflects_the_real_status_after_a_run_starts(
@@ -788,6 +845,8 @@ class TestWebSocketStatusBroadcast:
             "progress": None,
             "started": False,
             "last_job": None,
+            "klippy_state": None,
+            "klippy_message": "",
             "toolhead": {"position": None, "homed_axes": None},
             "plate_axes": {"positions": {}, "homed": {}},
             "config_locked": False,
