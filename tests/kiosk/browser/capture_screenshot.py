@@ -339,12 +339,13 @@ def _populate(plane: LiveControlPlane) -> None:
     """Give the rig a full deck, six plates and homed axes."""
     locations = plane.service._autopipette.location_manager
     deck = [
-        ("tipbox_a", "tipbox", 60.0, 60.0, 8, 12),
-        ("tipbox_b", "tipbox", 60.0, 200.0, 8, 12),
-        ("waste", "waste_container", 340.0, 60.0, 1, 1),
-        ("reservoir", "singleton", 340.0, 200.0, 1, 1),
-        ("sample_plate_with_a_long_name", "array", 200.0, 60.0, 8, 12),
-        ("dilution_plate", "array", 200.0, 200.0, 8, 12),
+        # Wells run toward X0 from a plate's origin: 11 columns x 9 mm.
+        ("tipbox_a", "tipbox", 120.0, 60.0, 8, 12),
+        ("tipbox_b", "tipbox", 120.0, 200.0, 8, 12),
+        ("waste", "waste_container", 360.0, 60.0, 1, 1),
+        ("reservoir", "singleton", 360.0, 200.0, 1, 1),
+        ("sample_plate_with_a_long_name", "array", 250.0, 60.0, 8, 12),
+        ("dilution_plate", "array", 250.0, 200.0, 8, 12),
     ]
     for name, kind, x, y, rows, cols in deck:
         well = Well(
