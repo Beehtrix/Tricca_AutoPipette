@@ -818,6 +818,9 @@ class AutoPipetteService:
             self.moonraker_state.start()
             self.moonraker_state.on_print_state_change(self._handle_print_state_change)
             self.moonraker_state.on_progress_change(self._handle_progress_change)
+            self.moonraker_state.on_klippy_state_change(
+                self._handle_klippy_state_change
+            )
             persisted = self.moonraker_state.load_tip_liquid_state()
             self._apply_persisted_state(persisted)
             self._apply_persisted_tip_presence(self.moonraker_state.load_tip_presence())
@@ -3254,6 +3257,9 @@ class AutoPipetteService:
                 self._forward_raw_notification(method, params)
 
             self.client.register_handler(method, _relay)
+        if method == "notify_status_update" and self.moonraker_state is not None:
+            # Pushes are diffs: send the new subscriber the baseline (#258).
+            self.moonraker_state.refresh()
         return CommandResult(ok=True, message=f"Subscribed to '{method}'.")
 
     def _forward_raw_notification(self, method: str, params: Any) -> None:  # ruff:ignore[any-type]
@@ -4830,12 +4836,17 @@ class AutoPipetteService:
         Returns:
             `RunStatus.to_dict`, plus ``homing_invalidated`` and
             ``last_job`` (``{filename, state, message}`` for the last
-            immediate job Klipper finished, or None while one is pending).
+            immediate job Klipper finished, or None while one is pending),
+            ``klippy_state`` (``ready``, ``shutdown``, ``disconnected``...;
+            None without a Moonraker connection) and ``klippy_message``.
         """
+        state = self.moonraker_state
         return {
             **self._current.to_dict(),
             "homing_invalidated": self._homing_invalidated,
             "last_job": self._last_job,
+            "klippy_state": state.klippy_state if state is not None else None,
+            "klippy_message": state.klippy_message if state is not None else "",
         }
 
     @property
@@ -5056,6 +5067,16 @@ class AutoPipetteService:
             if status == "completed" and job.on_complete is not None:
                 job.on_complete()
             self._broadcast_status()
+
+    def _handle_klippy_state_change(self, new_state: str) -> None:
+        """Push a Klippy state change (issue #258), from the client's thread.
+
+        Args:
+            new_state: Klippy's new state (unused: the status reads it).
+        """
+        del new_state
+        if self._loop is not None:
+            self._loop.call_soon_threadsafe(self._broadcast_status)
 
     def _broadcast_status(self) -> None:
         """Push the current run status to control-plane clients, if wired up."""

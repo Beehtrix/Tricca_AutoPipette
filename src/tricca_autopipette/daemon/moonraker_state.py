@@ -65,6 +65,7 @@ PIPETTE_STATE_OBJECT = "gcode_macro _PIPETTE_STATE"
 STEPPER_ENABLE_OBJECT = "stepper_enable"
 GCODE_MOVE_OBJECT = "gcode_move"
 SUBSCRIBED_OBJECTS: dict[str, list[str] | None] = {
+    "webhooks": ["state", "state_message"],
     "toolhead": None,
     "print_stats": None,
     "display_status": ["message"],
@@ -291,6 +292,11 @@ class MoonrakerStateTracker:
         self._print_state: str = "standby"
         self._print_message: str = ""
         self._display_message: str = ""
+        #: Klippy's ``webhooks.state``: ``ready``, ``startup``, ``shutdown``,
+        #: ``error``, or ``disconnected`` (from Moonraker's notification).
+        self._klippy_state: str = "ready"
+        self._klippy_message: str = ""
+        self._klippy_state_callbacks: list[Callable[[str], None]] = []
         self._print_state_callbacks: list[Callable[[str], None]] = []
         self._progress: float | None = None
         self._progress_callbacks: list[Callable[[float], None]] = []
@@ -308,6 +314,14 @@ class MoonrakerStateTracker:
         """
         self.client.register_handler("notify_status_update", self._on_status_update)
         self.client.register_handler("notify_klippy_ready", self._on_klippy_ready)
+        self.client.register_handler(
+            "notify_klippy_shutdown",
+            lambda _params: self._set_klippy_state("shutdown", self._klippy_message),
+        )
+        self.client.register_handler(
+            "notify_klippy_disconnected",
+            lambda _params: self._set_klippy_state("disconnected", ""),
+        )
         self._axis_config = None
         # A new connection carries no subscription (issue #258).
         self.client.on_connect(self._subscribe)
@@ -330,7 +344,20 @@ class MoonrakerStateTracker:
             return
         result = as_dict(response.get("result"))
         status = as_dict(result.get("status"))
-        self._apply_status(status)
+        # As a push, through whatever wraps the handler (tapd's ws.subscribe
+        # relay): later pushes are diffs against this snapshot (#258).
+        handler = self.client.handlers.get(
+            "notify_status_update", self._on_status_update
+        )
+        handler([status])
+
+    def refresh(self) -> None:
+        """Subscribe again, so the full status goes out as a push once more.
+
+        For a client that has just started mirroring pushes through
+        ``ws.subscribe`` and so missed the snapshot they are diffs against.
+        """
+        self._subscribe()
 
     def is_homed(self) -> bool:
         """Check whether Klipper currently reports x/y/z all homed.
@@ -339,15 +366,56 @@ class MoonrakerStateTracker:
             True if ``REQUIRED_HOMED_AXES`` is a subset of the live
             ``homed_axes`` reported by Klipper's ``toolhead`` object.
         """
-        return self._homed_axes >= REQUIRED_HOMED_AXES
+        return self.homed_axes >= REQUIRED_HOMED_AXES
 
     @property
     def homed_axes(self) -> frozenset[str]:
-        """Gantry axes Klipper's ``toolhead`` currently reports homed."""
-        return self._homed_axes
+        """Gantry axes Klipper's ``toolhead`` reports homed; none unless ready."""
+        return self._homed_axes if self.klippy_ready else frozenset()
+
+    @property
+    def klippy_state(self) -> str:
+        """Klippy's state: ``ready``, ``startup``, ``shutdown``, ``error``..."""
+        return self._klippy_state
+
+    @property
+    def klippy_message(self) -> str:
+        """Klippy's ``webhooks.state_message``, e.g. a shutdown's reason."""
+        return self._klippy_message
+
+    @property
+    def klippy_ready(self) -> bool:
+        """Whether Klippy is ``ready``; until then no live state is trusted.
+
+        A shut-down or disconnected Klippy sends no updates, so the last
+        reported homed axes and positions may no longer hold (issue #258).
+        """
+        return self._klippy_state == "ready"
+
+    @property
+    def _live_view(self) -> dict[str, dict[str, Any]]:
+        return self._live if self.klippy_ready else {}
+
+    def on_klippy_state_change(self, callback: Callable[[str], None]) -> None:
+        """Register a callback invoked whenever :attr:`klippy_state` changes.
+
+        Args:
+            callback: Called with the new state, on the WebSocket client's
+                background thread (see :meth:`on_print_state_change`).
+        """
+        self._klippy_state_callbacks.append(callback)
+
+    def _set_klippy_state(self, state: str, message: str) -> None:
+        changed = state != self._klippy_state
+        self._klippy_state, self._klippy_message = state, message
+        if changed:
+            for callback in self._klippy_state_callbacks:
+                callback(state)
 
     def _stepper_enabled(self, stepper: str) -> bool:
-        steppers = as_dict(self._live.get(STEPPER_ENABLE_OBJECT, {}).get("steppers"))
+        steppers = as_dict(
+            self._live_view.get(STEPPER_ENABLE_OBJECT, {}).get("steppers")
+        )
         return bool(steppers.get(stepper))
 
     def is_plate_homed(self, plate: str) -> bool:
@@ -360,7 +428,7 @@ class MoonrakerStateTracker:
             True only if ``_PLATE_STATE`` flags it homed and its stepper is
             still enabled. False for a plate Klipper doesn't know.
         """
-        return live_plate_homed(self._live, plate)
+        return live_plate_homed(self._live_view, plate)
 
     def is_plunger_homed(self) -> bool:
         """Check Klipper's live homed state for the plunger (issue #140).
@@ -369,7 +437,7 @@ class MoonrakerStateTracker:
             True only if ``_PIPETTE_STATE.homed`` is set and
             ``pipette_stepper`` is still enabled.
         """
-        flag = self._live.get(PIPETTE_STATE_OBJECT, {}).get("homed")
+        flag = self._live_view.get(PIPETTE_STATE_OBJECT, {}).get("homed")
         return bool(flag) and self._stepper_enabled(PIPETTE_STEPPER_SECTION)
 
     def axis_position(self, letter: str) -> float | None:
@@ -382,7 +450,7 @@ class MoonrakerStateTracker:
             ``gcode_move.position`` at the letter's ``axis_map`` index, or
             None while the letter isn't bound (or nothing was reported yet).
         """
-        return live_axis_position(self._live, letter)
+        return live_axis_position(self._live_view, letter)
 
     @property
     def axis_config(self) -> AxisConfig:
@@ -420,6 +488,7 @@ class MoonrakerStateTracker:
         """
         del params
         self._axis_config = None
+        self._set_klippy_state("ready", "")
         # Handlers run on the client's event loop, which send_jsonrpc waits on.
         self._spawn(self._subscribe)
 
@@ -499,6 +568,14 @@ class MoonrakerStateTracker:
             )
 
         merge_live_axes(self._live, status)
+
+        webhooks = as_dict(status.get("webhooks"))
+        state, message = webhooks.get("state"), webhooks.get("state_message")
+        if isinstance(state, str) or isinstance(message, str):
+            self._set_klippy_state(
+                state if isinstance(state, str) else self._klippy_state,
+                message if isinstance(message, str) else self._klippy_message,
+            )
 
         # Before print_stats: a pause's reason arrives with or before it.
         display = as_dict(status.get("display_status")).get("message")

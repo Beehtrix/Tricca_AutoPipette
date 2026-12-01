@@ -8,6 +8,8 @@ specific to this module to build, just canned `send_jsonrpc` responses.
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 from fakes.fake_websocket_client import FakeWebSocketClient
 
@@ -52,6 +54,7 @@ class TestStart:
         request = fake_websocket_client.sent_requests[0]
         assert request["method"] == "printer.objects.subscribe"
         assert set(request["params"]["objects"]) == {
+            "webhooks",
             "toolhead",
             "print_stats",
             "display_status",
@@ -413,6 +416,118 @@ class TestReconnect:
         tracker.start()
 
         assert "notify_klippy_ready" in fake_websocket_client.handlers
+
+
+class TestSnapshotAsPush:
+    """The subscribe snapshot reaches a relay wrapping the handler (#258).
+
+    Pushes are diffs against that snapshot, so a client mirroring them
+    (the kiosk, over ``ws.subscribe``) needs the snapshot too.
+    """
+
+    def test_refresh_feeds_the_snapshot_through_the_registered_handler(
+        self, fake_websocket_client: FakeWebSocketClient
+    ) -> None:
+        tracker = _tracker(fake_websocket_client)
+        tracker.start()
+        own = fake_websocket_client.handlers["notify_status_update"]
+        relayed: list[Any] = []
+
+        def relay(params: Any) -> None:
+            own(params)
+            relayed.append(params)
+
+        fake_websocket_client.register_handler("notify_status_update", relay)
+        fake_websocket_client.queue_response({
+            "result": {"status": {"toolhead": {"homed_axes": "xyz"}}}
+        })
+
+        tracker.refresh()
+
+        assert relayed == [[{"toolhead": {"homed_axes": "xyz"}}]]
+        assert tracker.is_homed()
+
+
+class TestKlippyState:
+    """Live state is unknown while Klippy isn't ready (issue #258)."""
+
+    def _homed(self, client: FakeWebSocketClient) -> MoonrakerStateTracker:
+        client.queue_response({
+            "result": {
+                "status": {
+                    "webhooks": {"state": "ready", "state_message": "Printer is ready"},
+                    "toolhead": {"homed_axes": "xyz"},
+                    "gcode_macro _PLATE_STATE": {"plate1": 1},
+                    "stepper_enable": {"steppers": {"manual_stepper plate1": True}},
+                    "gcode_move": {
+                        "position": [0.0, 0.0, 0.0, 0.0, 12.0],
+                        "axis_map": {"X": 0, "Y": 1, "Z": 2, "E": 3, "U": 4},
+                    },
+                }
+            }
+        })
+        tracker = _tracker(client)
+        tracker.start()
+        assert tracker.is_homed()
+        return tracker
+
+    def test_subscribes_to_webhooks(
+        self, fake_websocket_client: FakeWebSocketClient
+    ) -> None:
+        tracker = self._homed(fake_websocket_client)
+
+        subscribe = fake_websocket_client.sent_requests[0]
+        assert "webhooks" in subscribe["params"]["objects"]
+        assert tracker.klippy_state == "ready"
+
+    def test_shutdown_reads_unhomed_with_klippers_reason(
+        self, fake_websocket_client: FakeWebSocketClient
+    ) -> None:
+        tracker = self._homed(fake_websocket_client)
+        seen: list[str] = []
+        tracker.on_klippy_state_change(seen.append)
+
+        fake_websocket_client.trigger_notification("notify_klippy_shutdown", None)
+        tracker._apply_status({
+            "webhooks": {"state": "shutdown", "state_message": "MCU 'mcu' shutdown"}
+        })
+
+        assert tracker.klippy_state == "shutdown"
+        assert tracker.klippy_message == "MCU 'mcu' shutdown"
+        assert seen == ["shutdown"]
+        assert not tracker.is_homed()
+        assert tracker.homed_axes == frozenset()
+        assert not tracker.is_plate_homed("plate1")
+        assert tracker.axis_position("U") is None
+
+    def test_disconnect_reads_unhomed(
+        self, fake_websocket_client: FakeWebSocketClient
+    ) -> None:
+        tracker = self._homed(fake_websocket_client)
+
+        fake_websocket_client.trigger_notification("notify_klippy_disconnected", None)
+
+        assert tracker.klippy_state == "disconnected"
+        assert not tracker.is_homed()
+
+    def test_ready_again_restores_the_fresh_status(
+        self, fake_websocket_client: FakeWebSocketClient
+    ) -> None:
+        tracker = self._homed(fake_websocket_client)
+        fake_websocket_client.trigger_notification("notify_klippy_disconnected", None)
+        fake_websocket_client.queue_response({
+            "result": {
+                "status": {
+                    "webhooks": {"state": "ready", "state_message": ""},
+                    "toolhead": {"homed_axes": "xyz"},
+                }
+            }
+        })
+
+        fake_websocket_client.trigger_notification("notify_klippy_ready", None)
+
+        assert tracker.klippy_state == "ready"
+        assert tracker.is_homed()
 
 
 class TestPrintMessage:

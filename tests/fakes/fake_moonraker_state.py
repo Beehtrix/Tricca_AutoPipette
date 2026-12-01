@@ -43,6 +43,12 @@ class FakeMoonrakerState:
         self.stored_tip_liquid_state: dict[str, Any] = {}
         self._print_state_callback: Callable[[str], None] | None = None
         self._progress_callback: Callable[[float], None] | None = None
+        self._klippy_state_callback: Callable[[str], None] | None = None
+        #: Klippy's ``webhooks`` state and message (issue #258).
+        self.klippy_state = "ready"
+        self.klippy_message = ""
+        #: How many times ``refresh`` re-sent the status snapshot.
+        self.refresh_count = 0
         #: Klipper's ``print_stats.message``, read with each state change.
         self.print_message = ""
         #: Klipper's ``display_status.message`` (the last ``M117``).
@@ -112,6 +118,20 @@ class FakeMoonrakerState:
                 real ``virtual_sdcard.progress`` changes.
         """
         self._progress_callback = callback
+
+    def refresh(self) -> None:
+        """Count a snapshot re-send instead of subscribing."""
+        self.refresh_count += 1
+
+    def on_klippy_state_change(self, callback: Callable[[str], None]) -> None:
+        """Record the Klippy-state callback ``connect()`` registers."""
+        self._klippy_state_callback = callback
+
+    def set_klippy_state(self, state: str, message: str = "") -> None:
+        """Change Klippy's state and fire the callback, as a push would."""
+        self.klippy_state, self.klippy_message = state, message
+        if self._klippy_state_callback is not None:
+            self._klippy_state_callback(state)
 
     def load_tip_liquid_state(self) -> dict[str, Any]:
         """Return whatever a test assigned to ``stored_tip_liquid_state``."""
