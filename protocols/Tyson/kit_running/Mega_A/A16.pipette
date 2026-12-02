@@ -97,4 +97,4 @@ pipette 490 --tip_end keep DFIBUF DFIPLATE_p1000
 pipette 490 --tip_end keep DFIBUF DFIPLATE_p1000
 pipette 490 --tip_end keep DFIBUF DFIPLATE_p1000
 pipette 490 --tip_end keep DFIBUF DFIPLATE_p1000
-pipette 490 DFIBUF DFIPLATE --dispense_vol 490
+pipette 490 DFIBUF DFIPLATE_p1000 --dispense_vol 490
