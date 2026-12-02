@@ -713,6 +713,40 @@ class TestRunResumeAndCancel:
         assert response.status_code == 200
         assert moonraker.sent_requests[-1]["method"] == method
 
+    def test_stop_sends_the_emergency_stop(
+        self, kiosk_client: TestClient, live_control_plane: LiveControlPlane
+    ) -> None:
+        """`POST /stop` (issue #267): the header STOP, over `run.stop`."""
+        moonraker = FakeWebSocketClient()
+        live_control_plane.service.client = moonraker  # type: ignore[assignment]
+
+        response = kiosk_client.post("/stop")
+
+        assert response.status_code == 200
+        assert moonraker.sent_requests[-1]["method"] == "printer.emergency_stop"
+
+    def test_stop_returns_503_when_the_daemon_is_not_connected(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(kiosk_main, "_control_client", None)
+
+        response = TestClient(kiosk_main.app).post("/stop")
+
+        assert response.status_code == 503
+
+    def test_firmware_restart_forwards_the_result(
+        self, kiosk_client: TestClient, live_control_plane: LiveControlPlane
+    ) -> None:
+        """`POST /firmware_restart` (issue #272): the fault banner's button."""
+        moonraker = FakeWebSocketClient()
+        live_control_plane.service.client = moonraker  # type: ignore[assignment]
+
+        response = kiosk_client.post("/firmware_restart")
+
+        assert response.status_code == 200
+        assert response.json()["ok"] is True
+        assert moonraker.sent_requests[-1]["method"] == "printer.firmware_restart"
+
     def test_a_paused_push_reaches_the_browser(self, kiosk_client: TestClient) -> None:
         with kiosk_client.websocket_connect("/ws/status") as ws:
             assert ws.receive_json()["paused"] is False
