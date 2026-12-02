@@ -1,3 +1,12 @@
+# Protocol for the second part of making QC3 5mL for Mega Panel A with the remaining 41 ingredients (L-Glutamine to L-Glutamic acid)
+enable_tipbox tipbox_p100
+enable_tipbox tipbox_p100_c
+disable_tipbox tipbox_p100_b
+
+load_pipette TysonP100.json
+home all
+
+
 # L-Glutamine 80uL
 pipette 80 --extra_air --after_air --src_row 0 --src_col 0 manu2 KIT1 --dispense_vol 80 --tipbox tipbox --prewet 1
 # L-Kynurenine 17.5uL
