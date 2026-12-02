@@ -2,10 +2,13 @@
 
 STOP (issue #267) sits at the top right on every tab: one tap, no confirm,
 always enabled unless the kiosk has lost tapd (`html.disconnected`, set by
-the connection-loss work in #273), where it greys out and reads "STOP
-unavailable". While Klipper isn't ready a banner on every tab says why, and
-offers Restart firmware after a shutdown (issue #272); once Klipper is back
-it asks for a Home until one completes. Meanwhile Home, Load/Run, Move,
+the connection-loss work in #273), where it greys out with a small
+"unavailable" under "STOP". While Klipper isn't ready a banner on every tab
+says why, and offers Restart firmware after a shutdown (issue #272). While
+Klipper is ready but x/y/z aren't homed (or a config change invalidated
+homing) and no run is active, it asks for a Home. That comes from the pushed
+status alone, so it survives a reload and shows on a fresh unhomed boot too.
+While Klipper isn't ready, Home, Load/Run, Move,
 Calibrate and Commands are greyed out; STOP stays live.
 """
 
@@ -112,16 +115,24 @@ def test_stop_greys_out_when_the_kiosk_has_lost_tapd(
 ) -> None:
     page.goto(live_kiosk_server.url)
     stop = page.locator("#stopBtn")
-    expect(stop).to_have_text("STOP")
+    sub = stop.locator(".stop-sub")
+    expect(sub).to_be_hidden()
 
     page.evaluate("document.documentElement.classList.add('disconnected')")
 
-    expect(stop).to_have_text("STOP unavailable")
+    # "STOP" stays the big label; "unavailable" is a small second line.
+    expect(sub).to_be_visible()
+    expect(sub).to_have_text("unavailable")
     expect(stop).to_be_disabled()
+    sizes = page.evaluate(
+        "[stopBtn, stopBtn.querySelector('.stop-sub')]"
+        ".map(e => parseFloat(getComputedStyle(e).fontSize))"
+    )
+    assert sizes[1] < sizes[0]
 
     page.evaluate("document.documentElement.classList.remove('disconnected')")
 
-    expect(stop).to_have_text("STOP")
+    expect(sub).to_be_hidden()
     expect(stop).to_be_enabled()
 
 
@@ -224,32 +235,132 @@ def test_controls_grey_out_while_klipper_is_not_ready(
     expect(page.locator("#homeBtn")).to_be_enabled()
 
 
+def _toolhead(plane: LiveControlPlane, axes: str) -> None:
+    client = cast("FakeWebSocketClient", plane.service.client)
+    client.trigger_notification(
+        "notify_status_update",
+        [{"toolhead": {"position": [0, 0, 0, 0], "homed_axes": axes}}, 1.0],
+    )
+
+
+def _run(plane: LiveControlPlane, status: str) -> None:
+    plane.service._current = RunStatus(
+        status=status,  # type: ignore[arg-type]
+        filename="a.pipette",
+        started=True,
+    )
+    plane.service._broadcast_status()
+
+
 def test_after_a_restart_the_banner_asks_for_a_home_until_one_completes(
     page: Page,
     live_kiosk_server_with_moonraker: LiveKioskServer,
     live_control_plane: LiveControlPlane,
 ) -> None:
-    client = cast("FakeWebSocketClient", live_control_plane.service.client)
-
-    def toolhead(axes: str) -> None:
-        client.trigger_notification(
-            "notify_status_update",
-            [{"toolhead": {"position": [0, 0, 0, 0], "homed_axes": axes}}, 1.0],
-        )
-
     page.goto(live_kiosk_server_with_moonraker.url)
     _wait_live(page)
     banner = page.locator("#faultBanner")
-    toolhead("")
-    expect(banner).to_be_hidden()  # an ordinary unhomed start asks for nothing
+    _toolhead(live_control_plane, "xyz")
+    expect(banner).to_be_hidden()
 
     _klippy(live_control_plane, "shutdown", "Emergency stop")
     expect(banner).to_contain_text("Klipper shutdown")
+    _toolhead(live_control_plane, "")
     _klippy(live_control_plane, "ready")
 
     expect(banner).to_contain_text("Home required")
     with page.expect_request("**/home"):
         banner.get_by_role("button", name="Home").click()
 
-    toolhead("xyz")
+    _toolhead(live_control_plane, "xyz")
     expect(banner).to_be_hidden()
+
+
+def test_home_required_survives_a_reload(
+    page: Page,
+    live_kiosk_server_with_moonraker: LiveKioskServer,
+    live_control_plane: LiveControlPlane,
+) -> None:
+    page.goto(live_kiosk_server_with_moonraker.url)
+    _wait_live(page)
+    _klippy(live_control_plane, "shutdown", "Emergency stop")
+    _toolhead(live_control_plane, "")
+    _klippy(live_control_plane, "ready")
+    expect(page.locator("#faultBanner")).to_contain_text("Home required")
+
+    page.reload()
+
+    expect(page.locator("#faultBanner")).to_contain_text("Home required")
+
+
+def test_a_fresh_unhomed_boot_asks_for_a_home(
+    page: Page,
+    live_kiosk_server_with_moonraker: LiveKioskServer,
+    live_control_plane: LiveControlPlane,
+) -> None:
+    _toolhead(live_control_plane, "")
+    _klippy(live_control_plane, "ready")  # tapd's push as Klipper comes up
+    page.goto(live_kiosk_server_with_moonraker.url)
+
+    expect(page.locator("#faultBanner")).to_contain_text("Home required")
+    expect(page.locator("#faultHomeBtn")).to_be_visible()
+
+
+def test_invalidated_homing_asks_for_a_home(
+    page: Page,
+    live_kiosk_server_with_moonraker: LiveKioskServer,
+    live_control_plane: LiveControlPlane,
+) -> None:
+    page.goto(live_kiosk_server_with_moonraker.url)
+    _wait_live(page)
+    _toolhead(live_control_plane, "xyz")
+    banner = page.locator("#faultBanner")
+    expect(banner).to_be_hidden()
+
+    live_control_plane.service._homing_invalidated = True
+    live_control_plane.service._broadcast_status()
+
+    expect(banner).to_contain_text("Home required")
+
+
+def test_home_required_is_not_shown_during_a_run(
+    page: Page,
+    live_kiosk_server_with_moonraker: LiveKioskServer,
+    live_control_plane: LiveControlPlane,
+) -> None:
+    page.goto(live_kiosk_server_with_moonraker.url)
+    _wait_live(page)
+    _toolhead(live_control_plane, "")
+    _klippy(live_control_plane, "ready")
+    expect(page.locator("#faultBanner")).to_contain_text("Home required")
+
+    _run(live_control_plane, "running")
+
+    expect(page.locator("#faultBanner")).to_be_hidden()
+
+
+@pytest.mark.parametrize(
+    ("tab", "banner"), [("calibrate", "#calLockBanner"), ("commands", "#commandLock")]
+)
+def test_lock_banners_name_the_reason(
+    page: Page,
+    live_kiosk_server: LiveKioskServer,
+    live_control_plane: LiveControlPlane,
+    tab: str,
+    banner: str,
+) -> None:
+    page.goto(live_kiosk_server.url)
+    _wait_live(page)
+    page.click(f'.tab-btn[data-page="{tab}"]')
+    lock = page.locator(banner)
+
+    _klippy(live_control_plane, "shutdown", "Emergency stop")
+    expect(lock).to_be_visible()
+    expect(lock).to_contain_text("Locked until Klipper is ready.")
+
+    _run(live_control_plane, "running")
+    expect(lock).to_contain_text("Locked while a protocol is running.")
+
+    _run(live_control_plane, "done")
+    _klippy(live_control_plane, "ready")
+    expect(lock).to_be_hidden()

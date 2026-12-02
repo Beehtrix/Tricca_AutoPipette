@@ -61,6 +61,13 @@ const App = (() => {
     return !s.klippy_state || s.klippy_state === 'ready';
   }
 
+  // A page lock banner's text, '' for no lock: the run lock wins over
+  // Klipper not being ready (Calibrate, Commands).
+  function lockReason(runLocked, s) {
+    if (runLocked) return 'Locked while a protocol is running.';
+    return isKlippyReady(s) ? '' : 'Locked until Klipper is ready.';
+  }
+
   // x, y and z all homed and no config change since (move.js's banner too).
   function isHomed(s) {
     const axes = (s.toolhead || {}).homed_axes;
@@ -145,10 +152,9 @@ const App = (() => {
 
   // ── Klipper fault banner (issue #272) ───────────────────────────────────
   // While Klipper isn't ready: why, and the one thing the operator can do.
-  // Once it's back after a fault, "Home required" until a full home; an
-  // ordinary unhomed start isn't a fault and asks for nothing here.
-  let faultSeen = false;
-
+  // While it's ready but x/y/z aren't homed (or homing was invalidated) and
+  // no run is active, "Home required". Derived from the pushed status alone,
+  // so it survives a reload and shows on a fresh unhomed boot too.
   function faultView(s) {
     const state = s.klippy_state;
     const reason = s.klippy_message || '';
@@ -160,15 +166,13 @@ const App = (() => {
       };
     }
     if (!isKlippyReady(s)) return { title: `Klipper ${state}`, msg: 'Waiting for Klipper…' };
-    if (faultSeen) {
-      return { title: 'Home required', msg: 'Klipper is back. Home all axes before continuing.', action: 'home' };
+    if (state === 'ready' && !isHomed(s) && !isRunActive(s.status)) {
+      return { title: 'Home required', msg: 'Home all axes before continuing.', action: 'home' };
     }
     return null;
   }
 
   function renderFaultBanner() {
-    if (!isKlippyReady(status)) faultSeen = true;
-    else if (isHomed(status)) faultSeen = false;
     const view = faultView(status);
     document.getElementById('faultBanner').classList.toggle('active', !!view);
     if (!view) return;
@@ -347,13 +351,10 @@ const App = (() => {
     document.getElementById('stopBtn').addEventListener('click', () => post('/stop', 'Emergency stop sent. Restart firmware, then home.'));
     document.getElementById('faultRestartBtn').addEventListener('click', () => post('/firmware_restart'));
     // STOP is live unless the kiosk has lost tapd: #273 sets `disconnected`
-    // on <html> then (style.css greys it).
+    // on <html> then (style.css greys it and shows "unavailable").
     const root = document.documentElement;
     const syncStop = () => {
-      const lost = root.classList.contains('disconnected');
-      const stop = document.getElementById('stopBtn');
-      stop.disabled = lost;
-      stop.textContent = lost ? 'STOP unavailable' : 'STOP';
+      document.getElementById('stopBtn').disabled = root.classList.contains('disconnected');
     };
     new MutationObserver(syncStop).observe(root, { attributes: true, attributeFilter: ['class'] });
     syncStop();
@@ -371,6 +372,6 @@ const App = (() => {
 
   return {
     onStatus, getStatus, registerPage, switchTo, describeStatus, isRunActive, isKlippyReady,
-    notice, confirmTap,
+    lockReason, notice, confirmTap,
   };
 })();

@@ -47,7 +47,7 @@
        spanning the header, notice line and tabs. Greys out when the kiosk
        has lost tapd (`html.disconnected`, issue #273). -->
   <button class="stop-btn" id="stopBtn" title="Emergency stop (M112)">
-STOP
+STOP<span class="stop-sub">unavailable</span>
   </button>
 
   <!-- Result of the last header/banner action (app.js's App.notice, issue #270) -->
@@ -318,7 +318,7 @@ STOP
     <!-- Calibrate page (issue #26) -->
     <div class="page" id="page-calibrate">
       <div class="settings-banner lock" id="calLockBanner">
-        <span>🔒</span> Locked while a protocol is running.
+        <span>🔒</span> <span id="calLockReason"></span>
       </div>
       <div class="tips-hint">
         Gravimetric calibration of the active pipette, with water. Each point dispenses
@@ -369,7 +369,7 @@ STOP
     <!-- Commands page: one typed command, as in tap or a protocol file -->
     <div class="page" id="page-commands">
       <div class="settings-banner lock" id="commandLock">
-        <span>🔒</span> Locked while a protocol is running.
+        <span>🔒</span> <span id="commandLockReason"></span>
       </div>
       <div class="tips-hint">
         Type one command, as in <code>tap</code> or a protocol file, e.g.

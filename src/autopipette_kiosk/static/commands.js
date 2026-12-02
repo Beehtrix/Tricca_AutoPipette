@@ -6,13 +6,13 @@
   const input = document.getElementById('commandInput');
   const send = document.getElementById('commandSendBtn');
   const output = document.getElementById('commandOutput');
-  let locked = false;
-  let runLocked = false; // the banner names the run lock only
+  let locked = ''; // the lock banner's text, '' for none
   let pending = false;
 
   function render() {
-    send.disabled = locked || pending || !input.value.trim();
-    document.getElementById('commandLock').classList.toggle('active', runLocked);
+    send.disabled = !!locked || pending || !input.value.trim();
+    document.getElementById('commandLock').classList.toggle('active', !!locked);
+    document.getElementById('commandLockReason').textContent = locked;
   }
 
   // textContent throughout: the result echoes what was typed.
@@ -52,8 +52,7 @@
 
   input.addEventListener('input', render);
   App.onStatus((data) => {
-    runLocked = App.isRunActive(data.status);
-    locked = runLocked || !App.isKlippyReady(data);
+    locked = App.lockReason(App.isRunActive(data.status), data);
     render();
   });
   App.registerPage('commands', {});

@@ -80,10 +80,10 @@ html, body {
 html.disconnected .stop-btn {
   background: var(--surface2);
   color: var(--muted);
-  font-size: 14px;
-  line-height: 1.2;
   cursor: not-allowed;
 }
+.stop-sub { display: none; font-size: 13px; font-weight: 600; letter-spacing: 0; }
+html.disconnected .stop-sub { display: block; }
 
 /* ── Header ── */
 header {
