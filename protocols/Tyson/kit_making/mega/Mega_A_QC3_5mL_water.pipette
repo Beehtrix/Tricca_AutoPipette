@@ -1,1 +1,10 @@
-2647.5
+#Final step of mega panel A kit manufacturing cal7 adding 2647.5uL of water to the vial
+load_pipette TysonP1000.json
+home all
+
+pipette 441.0 --tip_end keep WATER KIT1_p1000 --prewet 5
+pipette 441.0 --tip_end keep WATER KIT1_p1000 
+pipette 441.0 --tip_end keep WATER KIT1_p1000 
+pipette 441.0 --tip_end keep WATER KIT1_p1000 
+pipette 441.0 --tip_end keep WATER KIT1_p1000 
+pipette 442.5 WATER KIT1_p1000
