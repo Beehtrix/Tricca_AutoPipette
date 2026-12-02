@@ -990,6 +990,10 @@ class AutoPipette:
                 raise NoTipboxError()
             last_exc: OutOfTipsError | None = None
             for box_name in configured:
+                # A box that was disabled (parked) is not registered; skip it
+                # rather than failing with "not a named location".
+                if box_name not in self.location_manager.tipbox_manager.boxes:
+                    continue
                 self.location_manager.check_drawer(box_name)
                 try:
                     name, box, loc_tip, index = (
