@@ -874,23 +874,24 @@ class AutoPipette:
             return coor
         return self._offset(coor)
 
-    def _check_limits(self, coordinate: Coordinate, axes: str = "xyz") -> None:
+    def _check_limits(self, **targets: float | None) -> None:
         """Refuse an absolute target outside the gantry's travel limits.
 
         Relative offsets aren't checked: they carry no position on their own.
 
         Args:
-            coordinate: The target about to be emitted.
-            axes: Which of its axes the move uses.
+            **targets: Axis (``x``/``y``/``z``) -> the target about to be
+                emitted; None means the axis doesn't move.
 
         Raises:
             ValueError: If an absolute target is outside the limits.
         """
         if self._coor_sys is not CoordinateSystem.ABSOLUTE:
             return
-        for axis in axes:
+        for axis, value in targets.items():
+            if value is None:
+                continue
             lo, hi = self.gantry.limits(axis)
-            value: float = getattr(coordinate, axis)
             if value < lo or (hi is not None and value > hi):
                 bound = f"[{lo}, {'inf' if hi is None else hi}]"
                 raise ValueError(
@@ -907,26 +908,49 @@ class AutoPipette:
         Raises:
             ValueError: If an absolute target is outside the gantry's limits.
         """  # ruff: ignore[docstring-extraneous-exception]
-        self._check_limits(coordinate)
+        self.move_axes(x=coordinate.x, y=coordinate.y, z=coordinate.z, jog=jog)
+
+    def move_axes(
+        self,
+        *,
+        x: float | None = None,
+        y: float | None = None,
+        z: float | None = None,
+        jog: bool = False,
+    ) -> None:
+        """Move the given axes: XY in one ``G1``, then Z in another.
+
+        An axis left None stays where it is and is left out of the G-code.
+
+        Args:
+            x: X target in mm, or None.
+            y: Y target in mm, or None.
+            z: Z target in mm, or None.
+            jog: Use the gantry's jog speeds instead of its protocol speeds.
+
+        Raises:
+            ValueError: If an absolute target is outside the gantry's limits.
+        """  # ruff: ignore[docstring-extraneous-exception]
+        self._check_limits(x=x, y=y, z=z)
         gantry = self.gantry
         speed_xy = gantry.jog_speed_xy if jog else gantry.speed_xy
         speed_z = gantry.jog_speed_z if jog else gantry.speed_z
         self.logger.debug(
             "G-code move: X=%s Y=%s Z=%s (speed_xy=%s speed_z=%s)",
-            coordinate.x,
-            coordinate.y,
-            coordinate.z,
+            x,
+            y,
+            z,
             speed_xy,
             speed_z,
         )
-        self.gcode_buffers.add(
-            self.gcode_commands.linear_move(
-                x=coordinate.x, y=coordinate.y, feedrate=speed_xy
+        if x is not None or y is not None:
+            self.gcode_buffers.add(
+                self.gcode_commands.linear_move(x=x, y=y, feedrate=speed_xy)
             )
-        )
-        self.gcode_buffers.add(
-            self.gcode_commands.linear_move(z=coordinate.z, feedrate=speed_z)
-        )
+        if z is not None:
+            self.gcode_buffers.add(
+                self.gcode_commands.linear_move(z=z, feedrate=speed_z)
+            )
 
     def move_to_z(self, coordinate: Coordinate) -> None:
         """Move only in Z direction.
@@ -937,7 +961,7 @@ class AutoPipette:
         Raises:
             ValueError: If an absolute Z target is outside the gantry's limits.
         """  # ruff: ignore[docstring-extraneous-exception]
-        self._check_limits(coordinate, "z")
+        self._check_limits(z=coordinate.z)
         speed = self.gantry.speed_z
         self.logger.debug("G-code move: Z=%s (speed=%s)", coordinate.z, speed)
         self.gcode_buffers.add(
@@ -1138,7 +1162,7 @@ class AutoPipette:
         model = self.pipette_model
         # A shallow box can't be approached from further up than Z's travel.
         self.dip_z_down(loc_tip, max(self.gantry.z_min, depth - model.tip_press_mm))
-        self._check_limits(Coordinate(x=loc_tip.x, y=loc_tip.y, z=depth), "z")
+        self._check_limits(z=depth)
         self.gcode_buffers.add(
             self.gcode_commands.linear_move(z=depth, feedrate=model.tip_press_feedrate)
         )

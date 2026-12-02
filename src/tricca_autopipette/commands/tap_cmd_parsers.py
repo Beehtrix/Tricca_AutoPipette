@@ -58,6 +58,25 @@ def finite_float(text: str) -> float:
     return value
 
 
+def axis_or_stay(text: str) -> float | None:
+    """Argparse type: a finite axis target, or ``-`` to leave the axis where it is.
+
+    Args:
+        text: The argument as typed.
+
+    Returns:
+        The parsed value, or None for ``-``.
+
+    Raises:
+        ArgumentTypeError: If ``text`` is neither ``-`` nor a finite number.
+
+    Example:
+        >>> axis_or_stay("222"), axis_or_stay("-")
+        (222.0, None)
+    """  # ruff: ignore[docstring-extraneous-exception]
+    return None if text == "-" else finite_float(text)
+
+
 def args_from_namespace[ArgsT](
     args_cls: type[ArgsT],
     ns: Any,  # ruff:ignore[any-type]
@@ -106,14 +125,14 @@ class MoveArgs:
     """Arguments for the ``move`` command.
 
     Attributes:
-        x: X-coordinate in millimeters.
-        y: Y-coordinate in millimeters.
-        z: Z-coordinate in millimeters.
+        x: X-coordinate in millimeters, or None to leave X where it is.
+        y: Y-coordinate in millimeters, or None to leave Y where it is.
+        z: Z-coordinate in millimeters, or None to leave Z where it is.
     """
 
-    x: float
-    y: float
-    z: float
+    x: float | None
+    y: float | None
+    z: float | None
 
 
 @dataclass
@@ -644,11 +663,14 @@ class TAPCmdParsers:
     )
 
     parser_move: Cmd2ArgumentParser = Cmd2ArgumentParser(
-        description="Move to absolute XYZ coordinates."
+        description=(
+            "Move to absolute XYZ coordinates. At least one axis is required; "
+            "'-' leaves an axis where it is, so 'move 222 - -' moves only X."
+        )
     )
-    parser_move.add_argument("x", type=finite_float, help="X-coordinate in mm")
-    parser_move.add_argument("y", type=finite_float, help="Y-coordinate in mm")
-    parser_move.add_argument("z", type=finite_float, help="Z-coordinate in mm")
+    parser_move.add_argument("x", type=axis_or_stay, help="X-coordinate in mm, or -")
+    parser_move.add_argument("y", type=axis_or_stay, help="Y-coordinate in mm, or -")
+    parser_move.add_argument("z", type=axis_or_stay, help="Z-coordinate in mm, or -")
 
     parser_move_loc: Cmd2ArgumentParser = Cmd2ArgumentParser(
         description="Move to a named location."

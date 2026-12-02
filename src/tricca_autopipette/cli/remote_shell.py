@@ -198,7 +198,7 @@ class RemoteTapShell(Cmd):
 
     @with_argparser(TAPCmdParsers.parser_move)  # type: ignore[arg-type]
     def do_move(self, args: MoveArgs) -> None:
-        """Move to absolute XYZ coordinates."""
+        """Move to absolute XYZ coordinates; '-' leaves an axis where it is."""
         self._call_and_print(self.requests.move(args_from_namespace(MoveArgs, args)))
 
     @with_argparser(TAPCmdParsers.parser_move_loc)  # type: ignore[arg-type]

@@ -9,6 +9,7 @@ shell and a ``FakeMoonrakerState`` standing in for live homed-axes state.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from unittest.mock import patch
 
 import pytest
@@ -21,6 +22,7 @@ from tricca_autopipette.commands.tap_cmd_parsers import (
     MoveRelArgs,
 )
 from tricca_autopipette.core.coordinate import Coordinate
+from tricca_autopipette.core.gcode_commands import GCode
 from tricca_autopipette.core.pipette_exceptions import NotALocationError, NotHomedError
 from tricca_autopipette.daemon.service import AutoPipetteService
 
@@ -76,6 +78,69 @@ class TestMove:
 
         assert result.ok is True
         assert "10.0" in result.message
+
+
+def _moves(service: AutoPipetteService, call: Callable[[], object]) -> list[str]:
+    # The G1 lines a command uploads outside a batch.
+    sent: list[GCode] = []
+    with patch.object(service, "output_gcode", side_effect=sent.extend):
+        call()
+    return [g for g in sent if g.startswith("G1")]
+
+
+class TestMoveSomeAxes:
+    # Issue #268: an omitted axis (None, `-` on a command line) stays put.
+    @pytest.fixture(autouse=True)
+    def _homed(self, service: AutoPipetteService) -> None:
+        assert isinstance(service.moonraker_state, FakeMoonrakerState)
+        service.moonraker_state.set_homed(True)
+
+    def test_only_x_moves_only_x(self, service: AutoPipetteService) -> None:
+        gcode = _moves(service, lambda: service.move(MoveArgs(x=222.0, y=None, z=None)))
+
+        assert gcode == ["G1 X222.0 F38000.0\n"]
+
+    def test_only_z_moves_only_z(self, service: AutoPipetteService) -> None:
+        gcode = _moves(service, lambda: service.move(MoveArgs(x=None, y=None, z=5.0)))
+
+        assert gcode == ["G1 Z5.0 F12000.0\n"]
+
+    def test_message_names_the_staying_axes(self, service: AutoPipetteService) -> None:
+        with patch.object(service, "output_gcode"):
+            result = service.move(MoveArgs(x=None, y=20.0, z=None))
+
+        assert result.message == "Moving to X:stay Y:20.0 Z:stay"
+
+    def test_no_axis_is_refused(self, service: AutoPipetteService) -> None:
+        with pytest.raises(ValueError, match="at least one axis"):
+            service.move(MoveArgs(x=None, y=None, z=None))
+
+    def test_a_dash_on_a_protocol_line_stays(self, service: AutoPipetteService) -> None:
+        gcode = _moves(service, lambda: service._dispatch_protocol_line("move 222 - -"))
+
+        assert gcode == ["G1 X222.0 F38000.0\n"]
+
+    def test_all_dashes_on_a_protocol_line_raise(
+        self, service: AutoPipetteService
+    ) -> None:
+        with pytest.raises(ValueError, match="at least one axis"):
+            service._dispatch_protocol_line("move - - -")
+
+    def test_three_numbers_still_move_all_three(
+        self, service: AutoPipetteService
+    ) -> None:
+        gcode = _moves(
+            service, lambda: service._dispatch_protocol_line("move 50 50 30")
+        )
+
+        assert gcode == ["G1 X50.0 Y50.0 F38000.0\n", "G1 Z30.0 F12000.0\n"]
+
+    def test_a_staying_axis_is_not_limit_checked(
+        self, service: AutoPipetteService
+    ) -> None:
+        # Only the typed axis has a target to check.
+        with patch.object(service, "output_gcode"):
+            assert service.move(MoveArgs(x=None, y=None, z=0.0)).ok
 
 
 class TestMoveLoc:

@@ -46,12 +46,13 @@ Options:
 ```
 Usage: move [-h] x y z
 
-Move to absolute XYZ coordinates.
+Move to absolute XYZ coordinates. At least one axis is required; '-' leaves an
+axis where it is, so 'move 222 - -' moves only X.
 
 Positional Arguments:
-  x           X-coordinate in mm
-  y           Y-coordinate in mm
-  z           Z-coordinate in mm
+  x           X-coordinate in mm, or -
+  y           Y-coordinate in mm, or -
+  z           Z-coordinate in mm, or -
 
 Options:
   -h, --help  show this help message and exit

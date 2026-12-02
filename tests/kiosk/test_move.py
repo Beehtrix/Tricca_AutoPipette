@@ -38,6 +38,27 @@ class TestMoveEndpoint:
         assert response.status_code == 200
         assert "1.0" in response.json()["message"]
 
+    def test_an_omitted_axis_stays(
+        self, kiosk_client: TestClient, live_control_plane: LiveControlPlane
+    ) -> None:
+        # Issue #268: Go sends only the typed axes.
+        _set_homed(live_control_plane)
+
+        response = kiosk_client.post("/move", json={"x": 222.0})
+
+        assert response.status_code == 200
+        assert response.json()["message"] == "Moving to X:222.0 Y:stay Z:stay"
+
+    def test_no_axis_is_a_400(
+        self, kiosk_client: TestClient, live_control_plane: LiveControlPlane
+    ) -> None:
+        _set_homed(live_control_plane)
+
+        response = kiosk_client.post("/move", json={})
+
+        assert response.status_code == 400
+        assert "at least one axis" in response.json()["detail"]
+
     def test_returns_409_when_not_homed(
         self, kiosk_client: TestClient, live_control_plane: LiveControlPlane
     ) -> None:
