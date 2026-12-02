@@ -18,6 +18,9 @@
   let protocols = [];
   let folder = '';
 
+  // Load waits for the run to end and for Klipper to be ready (issue #272).
+  const blocked = data => App.isRunActive(data.status) || !App.isKlippyReady(data);
+
   // ── protocol list ──────────────────────────────────────────────────────
   async function loadProtocols() {
     try {
@@ -103,7 +106,7 @@
     nameEl.textContent = stem(filename);
     nameEl.classList.remove('placeholder');
     document.getElementById('checkBtn').disabled = false;
-    document.getElementById('loadBtn').disabled = App.isRunActive(App.getStatus().status);
+    document.getElementById('loadBtn').disabled = blocked(App.getStatus());
     document.getElementById('findingsList').innerHTML = '';
   }
 
@@ -124,7 +127,7 @@
   let loadSeq = 0; // a slow answer for an earlier Load must not win
 
   document.getElementById('loadBtn').addEventListener('click', async () => {
-    if (!selected || App.isRunActive(App.getStatus().status)) return;
+    if (!selected || blocked(App.getStatus())) return;
     loaded = selected;
     const seq = ++loadSeq;
     document.getElementById('runProtocolName').textContent = stem(loaded);
@@ -315,12 +318,21 @@
     const { label, icon: iconChar } = App.describeStatus(s);
     const active = App.isRunActive(s);
     const paused = active && !!data.paused;
+    const ready = App.isKlippyReady(data);
 
     icon.className  = `status-icon ${s}`;
     state.className = `status-state ${s}`;
     icon.textContent  = iconChar;
-    state.textContent = paused ? 'Paused' : label;
-    msg.textContent   = data.message || '';
+    // Klipper down: the card says why, not Idle (issue #272).
+    state.textContent = !ready ? 'Stopped' : paused ? 'Paused' : label;
+    msg.textContent   = !ready
+      ? (data.klippy_message || `Klipper ${data.klippy_state}`)
+      : (data.message || '');
+    if (!ready) {
+      icon.className = 'status-icon error';
+      state.className = 'status-state error';
+      icon.textContent = App.describeStatus('error').icon;
+    }
     icon.classList.toggle('spinning', active && !paused);
     renderProgress(data, active);
 
@@ -330,10 +342,10 @@
       'd', active && !paused ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M8 5v14l11-7z');
     // Until Klipper reports the print started there's nothing to pause,
     // only to cancel (tapd stops a run it hasn't handed off yet).
-    document.getElementById('runBtn').disabled = active ? !data.started : !loaded;
+    document.getElementById('runBtn').disabled = !ready || (active ? !data.started : !loaded);
     document.getElementById('cancelBtn').disabled = !active;
     // Loading another protocol mid-run would relabel the Run page.
-    document.getElementById('loadBtn').disabled = active || !selected;
+    document.getElementById('loadBtn').disabled = blocked(data) || !selected;
   }
 
   // ── deck camera (issue #242) ───────────────────────────────────────────

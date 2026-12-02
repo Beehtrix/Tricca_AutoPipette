@@ -1,7 +1,7 @@
 // Kiosk shell: owns the single `/ws/status` WebSocket connection, the
 // shared run-status state, the global header chrome (connection
-// indicator, Home button, compact status pill, notice line, paused-run
-// banner), and the tab switcher (issue #25).
+// indicator, Home button, STOP, compact status pill, notice line, paused-run
+// and Klipper fault banners), and the tab switcher (issue #25).
 //
 // Page modules (run.js, tips.js) register themselves via `App.registerPage`
 // and read run-status updates via `App.onStatus` instead of
@@ -27,6 +27,7 @@ const App = (() => {
     renderHomeBtn();
     renderStatusPill();
     renderBreakpointBanner();
+    renderFaultBanner();
   }
 
   function getStatus() {
@@ -51,6 +52,19 @@ const App = (() => {
   // scattered across run.js/tips.js (issue #83).
   function isRunActive(s) {
     return s === 'running';
+  }
+
+  // Whether Klipper can take commands. No state at all (tapd without a
+  // Moonraker connection) isn't a fault. While it's false the kiosk greys
+  // out Home, Load/Run, Move, Calibrate and Commands (issue #272).
+  function isKlippyReady(s) {
+    return !s.klippy_state || s.klippy_state === 'ready';
+  }
+
+  // x, y and z all homed and no config change since (move.js's banner too).
+  function isHomed(s) {
+    const axes = (s.toolhead || {}).homed_axes;
+    return !s.homing_invalidated && !!axes && ['x', 'y', 'z'].every(a => axes.includes(a));
   }
 
   // ── WebSocket connection ────────────────────────────────────────────────
@@ -126,6 +140,54 @@ const App = (() => {
     if (status.message !== lastPause) {
       lastPause = status.message;
       beep();
+    }
+  }
+
+  // ── Klipper fault banner (issue #272) ───────────────────────────────────
+  // While Klipper isn't ready: why, and the one thing the operator can do.
+  // Once it's back after a fault, "Home required" until a full home; an
+  // ordinary unhomed start isn't a fault and asks for nothing here.
+  let faultSeen = false;
+
+  function faultView(s) {
+    const state = s.klippy_state;
+    const reason = s.klippy_message || '';
+    if (state === 'shutdown') return { title: 'Klipper shutdown', msg: reason, action: 'restart' };
+    if (state === 'error') {
+      return {
+        title: 'Klipper error',
+        msg: [reason, 'Needs the Klipper config fixed: call a technician'].filter(Boolean).join('\n'),
+      };
+    }
+    if (!isKlippyReady(s)) return { title: `Klipper ${state}`, msg: 'Waiting for Klipper…' };
+    if (faultSeen) {
+      return { title: 'Home required', msg: 'Klipper is back. Home all axes before continuing.', action: 'home' };
+    }
+    return null;
+  }
+
+  function renderFaultBanner() {
+    if (!isKlippyReady(status)) faultSeen = true;
+    else if (isHomed(status)) faultSeen = false;
+    const view = faultView(status);
+    document.getElementById('faultBanner').classList.toggle('active', !!view);
+    if (!view) return;
+    document.getElementById('faultTitle').textContent = view.title;
+    document.getElementById('faultMsg').textContent = view.msg;
+    document.getElementById('faultRestartBtn').hidden = view.action !== 'restart';
+    document.getElementById('faultHomeBtn').hidden = view.action !== 'home';
+  }
+
+  // One tap, no confirm (issue #267). Results go to the notice line.
+  async function post(path, sentMessage) {
+    try {
+      const res = await fetch(path, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) notice(data.detail || `HTTP ${res.status}`, { error: true });
+      else if (data.ok === false) notice(data.message, { error: true });
+      else notice(sentMessage || data.message);
+    } catch (e) {
+      notice(e.message, { error: true });
     }
   }
 
@@ -216,7 +278,9 @@ const App = (() => {
   let homing = false;
 
   function renderHomeBtn() {
-    document.getElementById('homeBtn').disabled = homing || isRunActive(status.status);
+    const off = homing || isRunActive(status.status) || !isKlippyReady(status);
+    document.getElementById('homeBtn').disabled = off;
+    document.getElementById('faultHomeBtn').disabled = off;
   }
 
   async function home() {
@@ -279,6 +343,20 @@ const App = (() => {
   // ── init ─────────────────────────────────────────────────────────────
   function init() {
     document.getElementById('homeBtn').addEventListener('click', home);
+    document.getElementById('faultHomeBtn').addEventListener('click', home);
+    document.getElementById('stopBtn').addEventListener('click', () => post('/stop', 'Emergency stop sent. Restart firmware, then home.'));
+    document.getElementById('faultRestartBtn').addEventListener('click', () => post('/firmware_restart'));
+    // STOP is live unless the kiosk has lost tapd: #273 sets `disconnected`
+    // on <html> then (style.css greys it).
+    const root = document.documentElement;
+    const syncStop = () => {
+      const lost = root.classList.contains('disconnected');
+      const stop = document.getElementById('stopBtn');
+      stop.disabled = lost;
+      stop.textContent = lost ? 'STOP unavailable' : 'STOP';
+    };
+    new MutationObserver(syncStop).observe(root, { attributes: true, attributeFilter: ['class'] });
+    syncStop();
     document.getElementById('noticeLine').addEventListener('click', () => notice(''));
     document.getElementById('pauseResumeBtn').addEventListener('click', () => runControl('/run/resume', 'Resume sent'));
     confirmTap(document.getElementById('pauseCancelBtn'), {
@@ -292,6 +370,7 @@ const App = (() => {
   document.addEventListener('DOMContentLoaded', init);
 
   return {
-    onStatus, getStatus, registerPage, switchTo, describeStatus, isRunActive, notice, confirmTap,
+    onStatus, getStatus, registerPage, switchTo, describeStatus, isRunActive, isKlippyReady,
+    notice, confirmTap,
   };
 })();

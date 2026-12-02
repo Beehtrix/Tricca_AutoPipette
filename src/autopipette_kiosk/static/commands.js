@@ -7,11 +7,12 @@
   const send = document.getElementById('commandSendBtn');
   const output = document.getElementById('commandOutput');
   let locked = false;
+  let runLocked = false; // the banner names the run lock only
   let pending = false;
 
   function render() {
     send.disabled = locked || pending || !input.value.trim();
-    document.getElementById('commandLock').classList.toggle('active', locked);
+    document.getElementById('commandLock').classList.toggle('active', runLocked);
   }
 
   // textContent throughout: the result echoes what was typed.
@@ -51,7 +52,8 @@
 
   input.addEventListener('input', render);
   App.onStatus((data) => {
-    locked = App.isRunActive(data.status);
+    runLocked = App.isRunActive(data.status);
+    locked = runLocked || !App.isKlippyReady(data);
     render();
   });
   App.registerPage('commands', {});

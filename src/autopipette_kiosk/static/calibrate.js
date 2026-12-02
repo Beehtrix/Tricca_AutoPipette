@@ -8,6 +8,7 @@
 (() => {
   const LOCK_REASON = 'Locked while a protocol is running.';
   let locked = false;
+  let runLocked = false;
   let session = { active: false };
 
   const $ = id => document.getElementById(id);
@@ -142,11 +143,13 @@
     $('page-calibrate').querySelectorAll('input, select, button').forEach(el => {
       el.disabled = locked;
     });
-    $('calLockBanner').classList.toggle('active', locked);
+    $('calLockBanner').classList.toggle('active', runLocked);
   }
 
   App.onStatus(data => {
-    locked = !!data.config_locked;
+    // The banner names the run lock; Klipper down (issue #272) has its own.
+    runLocked = !!data.config_locked;
+    locked = runLocked || !App.isKlippyReady(data);
     applyLock();
   });
 
