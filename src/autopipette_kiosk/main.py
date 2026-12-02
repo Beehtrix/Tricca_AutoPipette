@@ -288,6 +288,15 @@ def _announce_to_tapd(client: WebSocketClient) -> None:
         client.send_jsonrpc(_control_requests.ws_subscribe("notify_status_update"))
     except RuntimeError, TimeoutError:
         logger.warning("Failed to subscribe to live toolhead updates.")
+    # Pushes only report changes, so a kiosk (re)started mid-run, or after
+    # Klipper came up, would read Idle with no Klipper state until the next
+    # one (issue #269). Seed from run.status, handled as a push.
+    try:
+        response = client.send_jsonrpc(_control_requests.run_status())
+    except RuntimeError, TimeoutError:
+        logger.warning("Failed to fetch the run status from tapd.")
+    else:
+        _on_run_status_notification(response.get("result"))
 
 
 @asynccontextmanager
