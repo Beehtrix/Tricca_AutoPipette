@@ -29,7 +29,6 @@
       <div class="status-pill-dot" id="statusPillDot"></div>
       <span id="statusPillLabel">Idle</span>
     </div>
-    <span class="home-feedback" id="homeFeedback"></span>
     <button class="layout-toggle-btn" id="layoutToggleBtn" title="Switch to desktop layout">
       <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M21 2H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7v2H8v2h8v-2h-2v-2h7a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm0 14H3V4h18z"/></svg>
       <span id="layoutToggleLabel">Desktop</span>
@@ -43,6 +42,9 @@
       <span id="connLabel">connecting</span>
     </div>
   </header>
+
+  <!-- Result of the last header/banner action (app.js's App.notice, issue #270) -->
+  <div class="notice-line" id="noticeLine" role="status"></div>
 
   <!-- Pipette switcher, opened by the header pill (pipette.js) -->
   <div class="pipette-switcher" id="pipetteSwitcher">
@@ -65,23 +67,23 @@
     <button class="tab-btn" data-page="commands">Commands</button>
   </nav>
 
-  <!-- Global paused-run banner: reachable from any tab, not scoped to the
-       Run page's DOM (issue #25's Q2) -- an operator reloading tips on the
-       Tips tab must still see the pause and resume it. A `break` line or an
-       empty tipbox pauses the print in Klipper. -->
-  <div class="breakpoint-banner" id="breakpointBanner">
-    <div class="breakpoint-icon">⚠</div>
-    <div class="breakpoint-text">
-      <div class="breakpoint-title">Protocol paused</div>
-      <div class="breakpoint-msg" id="breakpointMsg"></div>
-    </div>
-    <div class="breakpoint-actions">
-      <button class="bp-btn continue" id="pauseResumeBtn">Resume</button>
-      <button class="bp-btn abort" id="pauseCancelBtn">Cancel</button>
-    </div>
-  </div>
-
   <main>
+    <!-- Global paused-run banner: reachable from any tab, not scoped to the
+         Run page's DOM (issue #25's Q2) -- an operator reloading tips on the
+         Tips tab must still see the pause and resume it. A `break` line or an
+         empty tipbox pauses the print in Klipper. -->
+    <div class="breakpoint-banner" id="breakpointBanner">
+      <div class="breakpoint-icon">⚠</div>
+      <div class="breakpoint-text">
+        <div class="breakpoint-title">Protocol paused</div>
+        <div class="breakpoint-msg" id="breakpointMsg"></div>
+      </div>
+      <div class="breakpoint-actions">
+        <button class="bp-btn continue" id="pauseResumeBtn">Resume</button>
+        <button class="bp-btn abort" id="pauseCancelBtn">Cancel</button>
+      </div>
+    </div>
+
     <!-- Protocols page: pick a protocol, Check it, Load it onto the Run page -->
     <div class="page" id="page-protocols">
       <div class="protocol-panel">

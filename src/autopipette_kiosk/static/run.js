@@ -191,10 +191,9 @@
     post(data.paused ? '/run/resume' : '/run/pause');
   });
 
-  document.getElementById('cancelBtn').addEventListener('click', () => {
-    if (window.confirm('Cancel this protocol? Cancel is not an emergency stop.')) {
-      post('/run/cancel');
-    }
+  App.confirmTap(document.getElementById('cancelBtn'), {
+    question: 'Cancel run?', yes: 'Yes, cancel', no: 'Keep running',
+    onYes: () => post('/run/cancel'),
   });
 
   // ── check (pre-flight validation, issue #88) ──────────────────────────

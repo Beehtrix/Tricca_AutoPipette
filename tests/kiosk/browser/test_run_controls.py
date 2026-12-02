@@ -11,7 +11,7 @@ import pytest
 
 pytest.importorskip("playwright")
 
-from playwright.sync_api import Dialog, Page, expect
+from playwright.sync_api import Page, expect
 from support.live_control_plane import LiveControlPlane
 from support.live_kiosk_server import LiveKioskServer
 
@@ -88,19 +88,16 @@ def test_cancel_asks_first(
     live_kiosk_server: LiveKioskServer,
     live_control_plane: LiveControlPlane,
 ) -> None:
+    # In the page, not a native confirm() (issue #271).
     page.goto(live_kiosk_server.url)
     _push(live_control_plane)
-    asked: list[str] = []
 
-    def accept(dialog: Dialog) -> None:
-        asked.append(dialog.message)
-        dialog.accept()
-
-    page.once("dialog", accept)
+    page.click("#cancelBtn")
+    run_page = page.locator("#page-run")
+    expect(run_page).to_contain_text("Cancel run?")
     with page.expect_request("**/run/cancel"):
-        page.click("#cancelBtn")
-
-    assert "not an emergency stop" in asked[0]
+        run_page.get_by_role("button", name="Yes, cancel").click()
+    expect(page.locator("#cancelBtn")).to_be_visible()
 
 
 def test_progress_shows_percent_and_time_left(
