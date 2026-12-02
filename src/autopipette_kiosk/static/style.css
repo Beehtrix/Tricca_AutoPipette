@@ -1064,6 +1064,23 @@ header {
 .move-go-btn:active:not(:disabled) { transform: scale(0.98); }
 .move-go-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
+/* Absolute move: Go (showing its target) beside Clear */
+.move-abs-actions { display: flex; gap: 8px; }
+.move-abs-actions .move-go-btn { flex: 1; min-width: 0; }
+
+.move-clear-btn {
+  height: var(--tap-min);
+  padding: 0 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  font-size: var(--btn-font);
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
 .move-feedback {
   font-size: 12px;
   color: var(--muted);

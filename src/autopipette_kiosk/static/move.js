@@ -40,17 +40,9 @@
       'active', homingInvalidated || !isHomed(homedAxes));
   }
 
-  // ── live position: a field follows the machine only until the operator
-  // types in it; a typed value is kept until the field is emptied, so a
-  // push never swaps the target Go sends (issue #268). ────────────────────
-  const typed = new Set();
-  ['moveXInput', 'moveYInput', 'moveZInput'].forEach(id => {
-    const input = document.getElementById(id);
-    input.addEventListener('input', () => {
-      if (input.value === '') typed.delete(id); else typed.add(id);
-    });
-  });
-
+  // ── live position: shown beside each field and as its grey placeholder;
+  // a push never writes into a field, so it can't swap the target Go sends
+  // (issue #268). ──────────────────────────────────────────────────────────
   function renderLivePosition(position) {
     const axes = [
       ['moveXInput', 'moveXLive'],
@@ -61,11 +53,7 @@
       const value = position ? position[i] : null;
       const text = value === null || value === undefined ? '--' : value.toFixed(3);
       document.getElementById(liveId).textContent = text;
-      const input = document.getElementById(inputId);
-      if (!typed.has(inputId) && document.activeElement !== input
-          && value !== null && value !== undefined) {
-        input.value = value.toFixed(3);
-      }
+      document.getElementById(inputId).placeholder = text;
     });
   }
 
@@ -216,23 +204,46 @@
     loadPlates();
   });
 
-  // ── absolute move ───────────────────────────────────────────────────────
-  document.getElementById('moveAbsGoBtn').addEventListener('click', () => {
+  // ── absolute move: only the typed axes move; a blank one stays (tapd
+  // leaves it out of the G-code), never a silent 0 (issue #268). ──────────
+  const coordInputs = { x: 'moveXInput', y: 'moveYInput', z: 'moveZInput' };
+  const goBtn = document.getElementById('moveAbsGoBtn');
+
+  // {axis: mm} for every field holding a finite number.
+  function typedTarget() {
+    const target = {};
+    Object.entries(coordInputs).forEach(([axis, id]) => {
+      const value = parseFloat(document.getElementById(id).value);
+      if (Number.isFinite(value)) target[axis] = value;
+    });
+    return target;
+  }
+
+  function renderGo() {
+    const target = typedTarget();
+    const axes = Object.keys(coordInputs);
+    goBtn.disabled = !axes.some(axis => axis in target);
+    goBtn.textContent = goBtn.disabled
+      ? 'Go: type a target'
+      : 'Go to ' + axes.map(axis =>
+        `${axis.toUpperCase()} ${axis in target ? target[axis] : 'stay'}`).join(' · ');
+  }
+
+  function clearCoords() {
+    Object.values(coordInputs).forEach(id => { document.getElementById(id).value = ''; });
+    renderGo();
+  }
+
+  Object.values(coordInputs).forEach(id => {
+    document.getElementById(id).addEventListener('input', renderGo);
+  });
+  document.getElementById('moveAbsClearBtn').addEventListener('click', clearCoords);
+  renderGo();
+
+  goBtn.addEventListener('click', async () => {
     if (running) return;
-    const feedbackEl = document.getElementById('moveAbsFeedback');
-    const x = parseFloat(document.getElementById('moveXInput').value);
-    const y = parseFloat(document.getElementById('moveYInput').value);
-    const z = parseFloat(document.getElementById('moveZInput').value);
-    // A blank or non-numeric field must never silently become 0 -- this
-    // fires an immediate, unconfirmed move on a live machine, so treating
-    // "didn't finish typing" the same as "meant 0" risks a real mis-move.
-    if (![x, y, z].every(Number.isFinite)) {
-      feedbackEl.classList.add('error');
-      feedbackEl.textContent = 'Enter a number for X, Y, and Z before moving.';
-      setTimeout(() => { feedbackEl.textContent = ''; }, 6000);
-      return;
-    }
-    postMove('/move', { x, y, z }, feedbackEl);
+    const ok = await postMove('/move', typedTarget(), document.getElementById('moveAbsFeedback'));
+    if (ok) clearCoords();
   });
 
   // ── named-location move ─────────────────────────────────────────────────
