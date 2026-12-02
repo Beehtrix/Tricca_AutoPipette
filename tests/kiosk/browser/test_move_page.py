@@ -271,3 +271,17 @@ def test_location_dropdown_lists_locations_and_shows_rowcol_for_a_plate(
     page.select_option("#moveLocSelect", "tipbox")
 
     expect(page.locator("#moveLocRowCol")).to_be_visible()
+
+
+def test_go_refuses_a_field_that_is_not_a_number(
+    page: Page, live_kiosk_server: LiveKioskServer
+) -> None:
+    # A number field holding text the browser can't read (here "1e") reads
+    # as blank; Go must not treat it as "stay" and move the other axes.
+    page.goto(live_kiosk_server.url)
+    page.click('.tab-btn[data-page="move"]')
+    page.fill("#moveYInput", "10")
+    page.locator("#moveXInput").press_sequentially("1e")
+
+    expect(page.locator("#moveAbsGoBtn")).to_be_disabled()
+    expect(page.locator("#moveAbsGoBtn")).to_have_text("Go: X is not a number")

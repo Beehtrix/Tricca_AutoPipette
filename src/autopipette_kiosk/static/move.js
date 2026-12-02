@@ -219,11 +219,21 @@
     return target;
   }
 
+  // A number field holding text it can't parse (e.g. "1e") reads as '',
+  // which would otherwise look like "stay".
+  function unreadableAxis() {
+    return Object.keys(coordInputs).find(
+      axis => document.getElementById(coordInputs[axis]).validity.badInput);
+  }
+
   function renderGo() {
     const target = typedTarget();
     const axes = Object.keys(coordInputs);
-    goBtn.disabled = !axes.some(axis => axis in target);
-    goBtn.textContent = goBtn.disabled
+    const bad = unreadableAxis();
+    goBtn.disabled = !!bad || !axes.some(axis => axis in target);
+    goBtn.textContent = bad
+      ? `Go: ${bad.toUpperCase()} is not a number`
+      : goBtn.disabled
       ? 'Go: type a target'
       : 'Go to ' + axes.map(axis =>
         `${axis.toUpperCase()} ${axis in target ? target[axis] : 'stay'}`).join(' · ');
