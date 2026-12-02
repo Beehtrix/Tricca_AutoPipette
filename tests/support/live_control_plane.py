@@ -83,7 +83,12 @@ class LiveControlPlane:
             raise RuntimeError("Live control plane failed to start")
 
     def stop(self, *, timeout: float = 5.0) -> None:
-        """Shut down the server and its service, and join the thread."""
+        """Shut down the server and its service, and join the thread.
+
+        A second call does nothing, so a test may stop it early.
+        """
+        if self._loop.is_closed():
+            return
         if self._shutdown is not None:
             self._loop.call_soon_threadsafe(self._shutdown.set)
         self._thread.join(timeout=timeout)

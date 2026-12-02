@@ -70,6 +70,17 @@ class TestConnectionLifecycle:
 
         assert calls == ["notify_status_update"]
 
+    def test_status_says_whether_tapd_is_connected(
+        self, kiosk_client: TestClient, live_control_plane: LiveControlPlane
+    ) -> None:
+        """The browser can't see the kiosk-to-tapd link itself (#273)."""
+        with kiosk_client.websocket_connect("/ws/status") as ws:
+            assert ws.receive_json()["tapd_connected"] is True
+
+            live_control_plane.stop()
+
+            assert ws.receive_json()["tapd_connected"] is False
+
 
 class TestProtocolListing:
     def test_lists_nested_protocols_by_relative_path(
@@ -851,6 +862,7 @@ class TestWebSocketStatusBroadcast:
             "plate_axes": {"positions": {}, "homed": {}},
             "config_locked": False,
             "homing_invalidated": False,
+            "tapd_connected": True,
         }
 
     def test_receives_a_push_when_a_run_starts(

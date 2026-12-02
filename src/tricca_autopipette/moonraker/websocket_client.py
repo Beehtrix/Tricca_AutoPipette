@@ -297,6 +297,7 @@ class WebSocketClient:
         self._pending: dict[str, asyncio.Future[dict[str, Any]]] = {}
         self._handlers: dict[str, Callable[[Any], None]] = {}
         self._connect_callbacks: list[Callable[[], None]] = []
+        self._disconnect_callbacks: list[Callable[[], None]] = []
 
     def __repr__(self) -> str:
         """Return string representation of WebSocketClient.
@@ -556,6 +557,10 @@ class WebSocketClient:
                     if self.ws and not self.ws.closed:
                         await self.ws.close()
                     self.ws = None
+                    if self._connected.is_set():
+                        self._connected.clear()
+                        for callback in self._disconnect_callbacks:
+                            threading.Thread(target=callback, daemon=True).start()
         finally:
             # Clean up HTTP session
             if self.session and not self.session.closed:
@@ -851,6 +856,21 @@ class WebSocketClient:
             >>> client.on_connect(lambda: None)
         """
         self._connect_callbacks.append(callback)
+
+    def on_disconnect(self, callback: Callable[[], None]) -> None:
+        """Call ``callback`` whenever an established connection drops.
+
+        It runs once :meth:`is_connected` already reads False, on its own
+        thread, like :meth:`on_connect`'s. Not called by :meth:`stop`.
+
+        Args:
+            callback: Called with no arguments once per lost connection.
+
+        Example:
+            >>> client = WebSocketClient("ws://localhost:7125/websocket")
+            >>> client.on_disconnect(lambda: None)
+        """
+        self._disconnect_callbacks.append(callback)
 
     @property
     def connect_callbacks(self) -> list[Callable[[], None]]:
