@@ -2,8 +2,7 @@
 
 load_pipette TysonP100.json
 home all
-#
-# This protocol uses the Tyson1000 liquid profile's air gaps
+
 
 
 pipette 10.0 --tip_end keep PBISTD --dest_row 0 --dest_col 1 STANS1_FULL --prewet 5
