@@ -5,7 +5,7 @@
   "design_type": "vertical",
   "tipbox": ["tipbox_p100", "tipbox_p100_b", "tipbox_p100_c"],
   "pre_air_gap_ul": 30.0,
-  "post_air_gap_ul": 5.0,
+  "post_air_gap_ul": 2.0,
   "syringe": {
     "syringe_model": "Hamilton 100µL",
     "stepper_name": "pipette_stepper",
