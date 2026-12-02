@@ -25,7 +25,7 @@ pipette 50.0 --src_row 2 --src_col 0 manu4 KIT1 --prewet 1 --tip_end keep
 pipette 50.0 --src_row 2 --src_col 0 manu4 KIT1 --prewet 1 
 
 # Butyric acid
-pipette 80.0 --src_row 3 --src_col 0 manu4 KIT1 80.0 --prewet 1 
+pipette 80.0 --src_row 3 --src_col 0 manu4 KIT1 --prewet 1 
 
 # Propionic acid
 pipette 50.0 --tip_end keep --src_row 0 --src_col 0 manu3 KIT1 --prewet 1 
