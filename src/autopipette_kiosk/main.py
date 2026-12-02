@@ -99,8 +99,9 @@ class RunStatus(BaseModel):
     # How the last immediate job (e.g. Home) ended, `{filename, state,
     # message}`, or None while one is pending or none has run (issue #187).
     last_job: dict[str, str] | None = None
-    # Klippy's own state (`ready`, `shutdown`, `disconnected`...; None while
-    # tapd has no Moonraker connection) and its message (issue #258).
+    # Klippy's own state (`ready`, `shutdown`, `disconnected`...; `unknown`
+    # until Moonraker reports it, None until tapd does; anything but `ready`
+    # reads unhomed, issues #258/#303) and its message.
     klippy_state: str | None = None
     klippy_message: str = ""
 
@@ -261,7 +262,7 @@ _ws_clients: set[WebSocket] = set()
 
 
 def _announce_to_tapd(client: WebSocketClient) -> None:
-    """Identify this connection to tapd and ask it to relay live updates.
+    """Identify this connection to tapd, subscribe, and read its run status.
 
     Both belong to one connection, so this runs on every connect.
 
@@ -288,6 +289,14 @@ def _announce_to_tapd(client: WebSocketClient) -> None:
         client.send_jsonrpc(_control_requests.ws_subscribe("notify_status_update"))
     except RuntimeError, TimeoutError:
         logger.warning("Failed to subscribe to live toolhead updates.")
+    # tapd pushes Klipper's state only when it changes, and until the kiosk
+    # has it everything reads unhomed (issue #303), so ask for it now.
+    try:
+        response = client.send_jsonrpc(_control_requests.run_status())
+    except RuntimeError, TimeoutError:
+        logger.warning("Failed to read tapd's run status.")
+    else:
+        _on_run_status_notification(response.get("result"))
 
 
 @asynccontextmanager
@@ -1333,10 +1342,11 @@ def _status_payload() -> dict[str, Any]:
         empty and `plate_axes` has nothing in it (issue #258).
     """
     plate_axes: dict[str, Any]
-    if _current_run.klippy_state in {None, "ready"}:
+    if _current_run.klippy_state == "ready":
         toolhead, plate_axes = dict(_current_toolhead), _plate_axes_payload()
     else:
-        # Klipper sends nothing while it isn't ready: fail closed (#258).
+        # Klipper sends nothing while it isn't ready, and before it has said
+        # anything nothing is known: fail closed (#258, #303).
         toolhead = {**_current_toolhead, "homed_axes": ""}
         plate_axes = {"positions": {}, "homed": {}}
     return {

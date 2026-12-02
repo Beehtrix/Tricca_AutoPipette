@@ -87,14 +87,17 @@ const App = (() => {
   // Outside a run it also shows a failed immediate job (e.g. a Home that
   // Klipper cancelled), with Klipper's message (issue #187).
   // Klipper not ready (shut down, restarting, disconnected) wins over both:
-  // nothing else it reports holds until it is (issue #258).
+  // nothing else it reports holds until it is (issue #258). A state not
+  // yet reported (`unknown`, or missing) isn't ready either (issue #303).
   function renderStatusPill() {
     const pill  = document.getElementById('statusPill');
     const label = document.getElementById('statusPillLabel');
     const klippy = status.klippy_state;
-    if (klippy && klippy !== 'ready') {
+    if (klippy !== 'ready') {
       pill.className = 'status-pill error';
-      label.textContent = `Klipper ${klippy}`;
+      label.textContent = klippy && klippy !== 'unknown'
+        ? `Klipper ${klippy}`
+        : 'Waiting for Klipper';
       pill.title = status.klippy_message || '';
       return;
     }

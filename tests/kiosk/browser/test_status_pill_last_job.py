@@ -78,3 +78,20 @@ def test_a_klipper_shutdown_shows_on_the_pill(
     expect(page.locator("#statusPillLabel")).to_have_text("Klipper shutdown")
     expect(page.locator("#statusPill")).to_have_attribute("title", "Emergency stop")
     expect(page.locator("#statusPill")).to_have_class(re.compile(r"\berror\b"))
+
+
+def test_a_klipper_not_yet_heard_from_shows_waiting(
+    page: Page,
+    live_kiosk_server: LiveKioskServer,
+    live_control_plane: LiveControlPlane,
+) -> None:
+    # tapd reads Klipper `unknown` until Moonraker reports it (#303).
+    page.goto(live_kiosk_server.url)
+    expect(page.locator("#statusPillLabel")).to_have_text("Idle")
+    state = cast("FakeMoonrakerState", live_control_plane.service.moonraker_state)
+    state.klippy_state = "unknown"
+
+    live_control_plane.service._broadcast_status()
+
+    expect(page.locator("#statusPillLabel")).to_have_text("Waiting for Klipper")
+    expect(page.locator("#statusPill")).to_have_class(re.compile(r"\berror\b"))

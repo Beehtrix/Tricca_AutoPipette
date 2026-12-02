@@ -296,8 +296,9 @@ class MoonrakerStateTracker:
         self._gcode_error: str = ""
         self._display_message: str = ""
         #: Klippy's ``webhooks.state``: ``ready``, ``startup``, ``shutdown``,
-        #: ``error``, or ``disconnected`` (from Moonraker's notification).
-        self._klippy_state: str = "ready"
+        #: ``error``, or ``disconnected`` (from Moonraker's notification);
+        #: ``unknown`` until Moonraker first reports it (issue #303).
+        self._klippy_state: str = "unknown"
         self._klippy_message: str = ""
         self._klippy_state_callbacks: list[Callable[[str], None]] = []
         self._print_state_callbacks: list[Callable[[str], None]] = []
@@ -379,7 +380,10 @@ class MoonrakerStateTracker:
 
     @property
     def klippy_state(self) -> str:
-        """Klippy's state: ``ready``, ``startup``, ``shutdown``, ``error``..."""
+        """Klippy's state: ``ready``, ``startup``, ``shutdown``, ``error``...
+
+        ``unknown`` until Moonraker first reports it (issue #303).
+        """
         return self._klippy_state
 
     @property
@@ -393,6 +397,8 @@ class MoonrakerStateTracker:
 
         A shut-down or disconnected Klippy sends no updates, so the last
         reported homed axes and positions may no longer hold (issue #258).
+        Before Moonraker reports a state it is ``unknown``, not ready
+        (issue #303).
         """
         return self._klippy_state == "ready"
 
