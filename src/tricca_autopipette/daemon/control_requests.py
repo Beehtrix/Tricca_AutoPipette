@@ -492,6 +492,14 @@ class ControlRequests(JsonRpcRequestBuilder):
         """
         return self.gen_request("util.webcam_url")
 
+    def firmware_restart(self) -> dict[str, Any]:
+        """Build a request to restart Klipper's firmware (after a shutdown).
+
+        Returns:
+            Request to send Moonraker's ``printer.firmware_restart``.
+        """
+        return self.gen_request("util.firmware_restart")
+
     def command(self, line: str) -> dict[str, Any]:
         """Build a request to run one typed command line (kiosk command entry).
 
