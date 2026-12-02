@@ -1,5 +1,7 @@
 #First part of making QC3 for Mega panel A ingredients 1-56 (1,3-Diaminopropane to L-DOPA)
-
+enable_tipbox tipbox_p100
+enable_tipbox tipbox_p100_c
+disable_tipbox tipbox_p100_b
 
 load_pipette TysonP100.json
 home all
