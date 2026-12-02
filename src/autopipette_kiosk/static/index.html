@@ -81,7 +81,16 @@
     </div>
   </div>
 
+  <!-- Lost-connection banner (issue #273): app.js shows it about 2 s after
+       either link drops, and adds the power hint after 60 s. -->
+  <div class="conn-lost-banner" id="connLostBanner" role="alert">
+    <div class="conn-lost-title">Lost connection to the machine: reconnecting…</div>
+    <small class="conn-lost-link" id="connLostLink"></small>
+    <div class="conn-lost-hint" id="connLostHint">If this doesn't clear, power the machine off and on.</div>
+  </div>
+
   <main>
+    <div class="last-known" id="lastKnown">Last known</div>
     <!-- Protocols page: pick a protocol, Check it, Load it onto the Run page -->
     <div class="page" id="page-protocols">
       <div class="protocol-panel">

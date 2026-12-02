@@ -257,6 +257,51 @@ header {
 
 .breakpoint-actions { display: flex; gap: 8px; flex-shrink: 0; }
 
+/* ── Lost connection (issue #273) ──
+   app.js sets html.disconnected while either link is down: the page is
+   greyed as "Last known" and its controls are inert at once; the banner
+   follows about 2 s later (.active), the power hint after 60 s (.long).
+   Other modules key on html.disconnected too (STOP, #267). */
+.conn-lost-banner {
+  display: none;
+  position: fixed;
+  top: 92px; /* header 48px + tab-bar 44px */
+  left: 0;
+  right: 0;
+  z-index: 60; /* over the paused-run banner, whose buttons are inert */
+  flex-direction: column;
+  padding: 10px 16px;
+  background: color-mix(in srgb, var(--error) 20%, var(--surface));
+  border-bottom: 2px solid var(--error);
+}
+
+.conn-lost-banner.active { display: flex; }
+.conn-lost-title { font-size: 16px; font-weight: 700; }
+.conn-lost-link { font-size: 14px; }
+.conn-lost-hint { display: none; font-size: 14px; }
+.conn-lost-banner.long .conn-lost-hint { display: block; }
+
+.last-known {
+  display: none;
+  position: absolute;
+  bottom: 8px; /* clear of the banner, which covers the top */
+  right: 16px;
+  z-index: 5;
+  padding: 2px 10px;
+  border-radius: var(--radius);
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  font-size: 14px;
+}
+
+html.disconnected .last-known { display: block; }
+
+html.disconnected .shell > main .page,
+html.disconnected #statusPill {
+  opacity: 0.5;
+  filter: grayscale(1);
+}
+
 .bp-btn {
   height: var(--tap-min);
   padding: 0 16px;
@@ -277,6 +322,7 @@ header {
 /* main fills the shell's 1fr row; overflow:hidden clips any absolutely
    positioned children and gives .page.active a bounded height to scroll in */
 .shell > main {
+  position: relative; /* anchors .last-known */
   overflow: hidden;
   min-height: 0;
 }

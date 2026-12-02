@@ -24,6 +24,7 @@ const App = (() => {
   function setStatus(data) {
     status = data;
     statusListeners.forEach(fn => fn(status));
+    renderConnection();
     renderHomeBtn();
     renderStatusPill();
     renderBreakpointBanner();
@@ -75,12 +76,64 @@ const App = (() => {
 
     ws.onopen = () => renderConnIndicator('open');
 
-    ws.onmessage = e => setStatus(JSON.parse(e.data));
+    ws.onmessage = e => {
+      kioskUp = true;
+      setStatus(JSON.parse(e.data));
+    };
 
     ws.onclose = () => {
+      kioskUp = false;
+      renderConnection();
       renderConnIndicator('close');
       setTimeout(connectWS, 2000);
     };
+  }
+
+  // ── lost connection (issue #273) ────────────────────────────────────────
+  // Either link down: this socket ("kiosk service") or the kiosk backend's
+  // own link to tapd ("control daemon", `tapd_connected`). html.disconnected
+  // greys the page as "Last known" and is the hook CSS and other modules
+  // key on (STOP, #267). Controls go inert at once; the banner waits about
+  // 2 s so a quick reconnect doesn't flash it. On reconnect the current tab
+  // re-fetches (its onShow); the run status arrives on the socket anyway.
+  const BANNER_DELAY_MS = 2000;
+  const LONG_OUTAGE_MS = 60000;
+  const LOCKED = 'main > .page > *, #homeBtn, #pipettePill, #pipetteSwitcher, .breakpoint-actions';
+  let kioskUp = true;
+  let connTimers = [];
+
+  function lostLink() {
+    if (!kioskUp) return 'kiosk service';
+    if (status.tapd_connected === false) return 'control daemon';
+    return null;
+  }
+
+  function isDisconnected() {
+    return document.documentElement.classList.contains('disconnected');
+  }
+
+  function renderConnection() {
+    const link = lostLink();
+    const down = link !== null;
+    const wasDown = isDisconnected();
+    document.documentElement.classList.toggle('disconnected', down);
+    // Inert, not disabled: it also stops div tap targets (the tips grid),
+    // and doesn't fight each page's own `disabled` logic.
+    document.querySelectorAll(LOCKED).forEach((el) => { el.inert = down; });
+    document.getElementById('connLostLink').textContent = link || '';
+    renderHomeBtn();
+    if (down === wasDown) return;
+    const banner = document.getElementById('connLostBanner');
+    connTimers.forEach(clearTimeout);
+    banner.classList.remove('active', 'long');
+    if (down) {
+      connTimers = [
+        setTimeout(() => banner.classList.add('active'), BANNER_DELAY_MS),
+        setTimeout(() => banner.classList.add('long'), LONG_OUTAGE_MS),
+      ];
+    } else if (pages[activePage] && pages[activePage].onShow) {
+      pages[activePage].onShow();
+    }
   }
 
   // ── compact global status pill ──────────────────────────────────────────
@@ -165,7 +218,8 @@ const App = (() => {
   let homing = false;
 
   function renderHomeBtn() {
-    document.getElementById('homeBtn').disabled = homing || isRunActive(status.status);
+    document.getElementById('homeBtn').disabled =
+      homing || isRunActive(status.status) || isDisconnected();
   }
 
   async function home() {
