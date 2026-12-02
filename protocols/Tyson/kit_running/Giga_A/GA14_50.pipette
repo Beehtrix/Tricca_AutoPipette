@@ -1,4 +1,4 @@
-# Giga A: Putting 50uL into the LC plate for Mega Panel A, with no prewetting
+# Giga A: Putting 50uL into the LC plate for Mega Panel A
 #
 # Lock in the tipbox config for this protocol
 disable_tipbox tipbox_p100_c
