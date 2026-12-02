@@ -12,7 +12,7 @@ pipette 50.0 --src_row 0 --src_col 0 manu4 KIT1 --prewet 1
 
 # alpha-Ketoglutaric acid
 pipette 50.0 --tip_end keep --src_row 1 --src_col 0 manu4 KIT1 --prewet 1 
-pipette 50.0 --tip_end keep --src_row 1 --src_col 0 manu4 fKIT1 --prewet 1 
+pipette 50.0 --tip_end keep --src_row 1 --src_col 0 manu4 KIT1 --prewet 1 
 pipette 50.0 --tip_end keep --src_row 1 --src_col 0 manu4 KIT1 --prewet 1 
 pipette 50.0 --tip_end keep --src_row 1 --src_col 0 manu4 KIT1 --prewet 1 
 pipette 50.0 --tip_end keep --src_row 1 --src_col 0 manu4 KIT1 --prewet 1 
