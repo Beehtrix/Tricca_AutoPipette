@@ -192,3 +192,51 @@ def test_location_dropdown_lists_locations_and_shows_rowcol_for_a_plate(
     page.select_option("#moveLocSelect", "tipbox")
 
     expect(page.locator("#moveLocRowCol")).to_be_visible()
+
+
+def _push_position(live_control_plane: LiveControlPlane, position: list[float]) -> None:
+    assert isinstance(live_control_plane.service.client, FakeWebSocketClient)
+    live_control_plane.service.client.trigger_notification(
+        "notify_status_update",
+        [{"toolhead": {"position": [*position, 0.0], "homed_axes": "xyz"}}, 1.0],
+    )
+
+
+def test_typed_coordinates_survive_a_live_update_after_focus_moves_on(
+    page: Page,
+    live_kiosk_server_with_moonraker: LiveKioskServer,
+    live_control_plane: LiveControlPlane,
+) -> None:
+    # Issue #268: typing X, then moving to Y, used to let the next push
+    # replace X with the live position, and Go sent that instead.
+    page.goto(live_kiosk_server_with_moonraker.url)
+    page.click('.tab-btn[data-page="move"]')
+    _push_position(live_control_plane, [150.0, 150.0, 0.0])
+    expect(page.locator("#moveXInput")).to_have_value("150.000")
+
+    page.fill("#moveXInput", "222")
+    page.click("#moveYInput")
+    _push_position(live_control_plane, [150.0, 151.0, 0.0])
+    expect(page.locator("#moveYLive")).to_have_text("151.000")
+
+    expect(page.locator("#moveXInput")).to_have_value("222")
+    with page.expect_request("**/move") as request:
+        page.click("#moveAbsGoBtn")
+    assert cast("dict[str, float]", request.value.post_data_json)["x"] == 222
+
+
+def test_a_cleared_coordinate_follows_the_live_position_again(
+    page: Page,
+    live_kiosk_server_with_moonraker: LiveKioskServer,
+    live_control_plane: LiveControlPlane,
+) -> None:
+    # Emptying a field discards the typed value: it tracks the machine again.
+    page.goto(live_kiosk_server_with_moonraker.url)
+    page.click('.tab-btn[data-page="move"]')
+    page.fill("#moveXInput", "222")
+    page.fill("#moveXInput", "")
+    page.click("#moveYInput")
+
+    _push_position(live_control_plane, [7.0, 8.0, 9.0])
+
+    expect(page.locator("#moveXInput")).to_have_value("7.000")

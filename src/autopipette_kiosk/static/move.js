@@ -40,8 +40,17 @@
       'active', homingInvalidated || !isHomed(homedAxes));
   }
 
-  // ── live position: skip overwriting a field the operator is actively
-  // editing, so an incoming push doesn't clobber an in-progress edit. ────
+  // ── live position: a field follows the machine only until the operator
+  // types in it; a typed value is kept until the field is emptied, so a
+  // push never swaps the target Go sends (issue #268). ────────────────────
+  const typed = new Set();
+  ['moveXInput', 'moveYInput', 'moveZInput'].forEach(id => {
+    const input = document.getElementById(id);
+    input.addEventListener('input', () => {
+      if (input.value === '') typed.delete(id); else typed.add(id);
+    });
+  });
+
   function renderLivePosition(position) {
     const axes = [
       ['moveXInput', 'moveXLive'],
@@ -53,7 +62,8 @@
       const text = value === null || value === undefined ? '--' : value.toFixed(3);
       document.getElementById(liveId).textContent = text;
       const input = document.getElementById(inputId);
-      if (document.activeElement !== input && value !== null && value !== undefined) {
+      if (!typed.has(inputId) && document.activeElement !== input
+          && value !== null && value !== undefined) {
         input.value = value.toFixed(3);
       }
     });
