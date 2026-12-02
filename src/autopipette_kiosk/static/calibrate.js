@@ -98,8 +98,7 @@
     for (const id of ['calSourceSelect', 'calDestSelect']) {
       const sel = $(id);
       const keep = sel.value;
-      sel.innerHTML = '<option value="">Select…</option>'
-        + names.map(n => `<option value="${n}">${n}</option>`).join('');
+      sel.replaceChildren(new Option('Select…', ''), ...names.map(n => new Option(n, n)));
       if (names.includes(keep)) sel.value = keep;
     }
   }

@@ -238,10 +238,10 @@
       const locations = (result.data && result.data.locations) || [];
       locationsByName = {};
       locations.forEach(loc => { locationsByName[loc.name] = loc; });
-      select.innerHTML = '<option value="">Select a location…</option>' +
-        locations.map(loc => `<option value="${loc.name}">${loc.name}</option>`).join('');
+      select.replaceChildren(new Option('Select a location…', ''),
+        ...locations.map(loc => new Option(loc.name, loc.name)));
     } catch (e) {
-      select.innerHTML = '<option value="">Failed to load locations</option>';
+      select.replaceChildren(new Option('Failed to load locations', ''));
     }
   }
 
