@@ -1,4 +1,4 @@
-#Final step of mega panel A kit manufacturing cal7 adding 2647.5uL of water to the vial
+#Final step of mega panel A kit manufacturing QC3 adding 2647.5uL of water to the vial
 load_pipette TysonP1000.json
 home all
 
