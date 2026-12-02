@@ -61,8 +61,11 @@ def test_cancel_cancels_the_run(
     _push_paused(live_control_plane, "Paused: press Resume to continue")
     expect(page.locator("#breakpointBanner")).to_have_class(ACTIVE)
 
+    page.click("#pauseCancelBtn")
     with page.expect_request("**/run/cancel"):
-        page.click("#pauseCancelBtn")
+        page.locator("#breakpointBanner").get_by_role(
+            "button", name="Yes, cancel"
+        ).click()
 
 
 def test_home_is_disabled_until_the_run_ends(
