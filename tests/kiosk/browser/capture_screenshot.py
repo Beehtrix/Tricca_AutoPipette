@@ -172,10 +172,33 @@ PAUSED = _run(
 LONG = "Paused: " + "Load the second source plate, check the waste level, then " * 3
 
 
-def _klipper_down(rig: Rig) -> None:
-    rig.machine.klippy_state = "shutdown"
-    rig.machine.klippy_message = "Emergency stop: run FIRMWARE_RESTART"
-    rig.push()
+def _klippy(state: str, message: str = "") -> Step:
+    """Set Klipper's state and push it.
+
+    Returns:
+        The step.
+    """
+
+    def step(rig: Rig) -> None:
+        rig.machine.klippy_state, rig.machine.klippy_message = state, message
+        rig.push()
+
+    return step
+
+
+_klipper_down = _klippy("shutdown", "Emergency stop: run FIRMWARE_RESTART")
+
+
+def _home_required(rig: Rig) -> None:
+    _klipper_down(rig)
+    rig.page.wait_for_selector("#faultBanner.active")
+    rig.machine.set_homed(False)
+    _klippy("ready")(rig)
+    _push_toolhead(rig)
+
+
+def _lost_tapd(rig: Rig) -> None:
+    rig.page.evaluate("document.documentElement.classList.add('disconnected')")
 
 
 def _failed_home(rig: Rig) -> None:
@@ -319,6 +342,16 @@ STATES: dict[str, State] = {
     ),
     # Faults.
     "klipper_shutdown": State(daemon=_klipper_down),
+    "klipper_shutdown_move": State("move", daemon=_klipper_down),
+    "klipper_error": State(
+        daemon=_klippy(
+            "error", "Option 'step_pin' in section 'stepper_x' must be specified"
+        )
+    ),
+    "klipper_startup": State(daemon=_klippy("startup")),
+    "home_required": State(daemon=_home_required),
+    "stop_sent": State(after=_click("#stopBtn")),
+    "stop_unavailable": State(after=_lost_tapd),
     "failed_home": State(daemon=_failed_home),
     "home_refused": State(before=_home_refused, after=_click("#homeBtn")),
     "reconnecting": State(before=_no_connection, after=_connection_lost_banner),

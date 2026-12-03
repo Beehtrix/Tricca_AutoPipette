@@ -4750,6 +4750,27 @@ class AutoPipetteService:
             message="Emergency stop sent. Re-home the pipette before continuing.",
         )
 
+    @refuse_while_running
+    def firmware_restart(self) -> CommandResult:
+        """Restart Klipper's firmware, recovering it from a shutdown.
+
+        Sends Moonraker's ``printer.firmware_restart`` (issue #272). Refused
+        while a protocol run is active, which it would kill; a shutdown
+        already ends a run that reached Klipper. The ``util.firmware_restart``
+        RPC calls this outside the dispatch lock, like ``run.stop``.
+
+        Returns:
+            Result confirming the restart was sent, or the run-lock refusal.
+
+        Raises:
+            RuntimeError: If there is no connected WebSocket client.
+        """  # ruff: ignore[docstring-extraneous-exception]
+        self._send_moonraker_control(self.mrr.printer_firmware_restart())
+        return CommandResult(
+            ok=True,
+            message="Firmware restart sent. Home the pipette once Klipper is ready.",
+        )
+
     def send_pause(self) -> CommandResult:
         """Pause the current print job on Moonraker.
 

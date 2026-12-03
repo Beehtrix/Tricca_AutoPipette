@@ -287,6 +287,17 @@ class MoonrakerRequests(JsonRpcRequestBuilder):
         """
         return self.gen_request("printer.restart")
 
+    def printer_firmware_restart(self) -> dict[str, Any]:
+        """Restart Klipper and its MCUs (``FIRMWARE_RESTART``).
+
+        Unlike :meth:`printer_restart` (a soft ``RESTART``), this recovers
+        Klipper from a shutdown, e.g. after an emergency stop.
+
+        Returns:
+            Request to restart the firmware.
+        """
+        return self.gen_request("printer.firmware_restart")
+
     # ==================== Printer Status ====================
 
     def printer_objects_list(self) -> dict[str, Any]:
