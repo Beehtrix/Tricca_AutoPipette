@@ -301,6 +301,7 @@ STATES: dict[str, State] = {
     "camera_fullscreen": State(before=_camera, after=_click("#cameraPanel")),
     "paused": State(daemon=PAUSED),
     "paused_long": State(daemon=_run(paused=True, message=LONG)),
+    "paused_cancel_confirm": State(daemon=PAUSED, after=_click("#pauseCancelBtn")),
     "paused_tips": State("tips", daemon=PAUSED),
     "paused_move": State("move", daemon=PAUSED),
     "done": State(

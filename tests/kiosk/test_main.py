@@ -29,7 +29,11 @@ from support.polling import poll_until
 
 from autopipette_kiosk import main as kiosk_main
 from tricca_autopipette.core.pipette_constants import DefaultPaths
-from tricca_autopipette.daemon.service import AutoPipetteService, CommandResult
+from tricca_autopipette.daemon.service import (
+    AutoPipetteService,
+    CommandResult,
+    RunStatus,
+)
 
 
 class TestConnectionLifecycle:
@@ -69,6 +73,33 @@ class TestConnectionLifecycle:
             callback()
 
         assert calls == ["notify_status_update"]
+
+    def test_a_connect_seeds_the_status_from_tapd(
+        self, kiosk_client: TestClient, live_control_plane: LiveControlPlane
+    ) -> None:
+        """A kiosk (re)started mid-run shows the run at once (issue #269).
+
+        Pushes only report changes, so without asking `run.status` the
+        kiosk read Idle (and Klipper unknown) until the next one.
+        """
+        service = live_control_plane.service
+        service._current = RunStatus(
+            status="running", filename="a.pipette", paused=True, started=True
+        )
+        client = kiosk_main._control_client
+        assert client is not None
+
+        with kiosk_client.websocket_connect("/ws/status") as ws:
+            assert ws.receive_json()["status"] == "idle"
+            for callback in client.connect_callbacks:
+                callback()
+            # Checked first: without the seed, no push ever arrives.
+            assert kiosk_client.get("/status").json()["status"] == "running"
+            pushed = ws.receive_json()
+
+        assert pushed["status"] == "running"
+        assert pushed["paused"] is True
+        assert pushed["config_locked"] is True
 
 
 class TestProtocolListing:
@@ -853,8 +884,7 @@ class TestStatusEndpoint:
             "progress": None,
             "started": False,
             "last_job": None,
-            # Read from tapd on connect, not assumed (issue #303).
-            "klippy_state": "ready",
+            "klippy_state": "ready",  # seeded from tapd on connect (issue #269)
             "klippy_message": "",
         }
 
@@ -883,7 +913,7 @@ class TestWebSocketStatusBroadcast:
             "progress": None,
             "started": False,
             "last_job": None,
-            "klippy_state": "ready",
+            "klippy_state": "ready",  # seeded from tapd on connect (issue #269)
             "klippy_message": "",
             "toolhead": {"position": None, "homed_axes": None},
             "plate_axes": {"positions": {}, "homed": {}},

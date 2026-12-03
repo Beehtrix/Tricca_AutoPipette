@@ -10,11 +10,7 @@
 
 /* ── Shell chrome ── */
 html.desktop-mode .shell {
-  grid-template-rows: 56px 48px 1fr;
-}
-
-html.desktop-mode .breakpoint-banner {
-  top: 104px; /* header 56px + tab-bar 48px */
+  grid-template-rows: 56px auto 48px 1fr;
 }
 
 html.desktop-mode header {
@@ -32,8 +28,6 @@ html.desktop-mode .home-btn {
   padding: 0 14px;
   font-size: 13px;
 }
-
-html.desktop-mode .home-feedback { display: block; }
 
 html.desktop-mode .conn-indicator span { display: inline; }
 html.desktop-mode .conn-dot { width: 7px; height: 7px; }
@@ -67,6 +61,8 @@ html.desktop-mode .bp-btn {
   padding: 0 20px;
   font-size: 13px;
 }
+
+html.desktop-mode .bp-btn.continue { height: 48px; font-size: 15px; }
 
 /* ── Run page ── */
 html.desktop-mode .camera-panel:not(.fullscreen) {
