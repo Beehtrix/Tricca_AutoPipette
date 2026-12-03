@@ -595,6 +595,10 @@ class RemoteTapShell(Cmd):
         """Print the webcam stream URL for this pipette."""
         self._call_and_print(self.requests.webcam_url())
 
+    def do_firmware_restart(self, _: Statement) -> None:
+        """Restart Klipper's firmware, e.g. after an emergency stop. Home after."""
+        self._call_and_print(self.requests.firmware_restart())
+
     @with_argparser(TAPCmdParsers.parser_vol_to_mm)  # type: ignore[arg-type]
     def do_vol_to_mm(self, args: VolToMmArgs) -> None:
         """Convert a volume in μL to plunger travel in mm."""

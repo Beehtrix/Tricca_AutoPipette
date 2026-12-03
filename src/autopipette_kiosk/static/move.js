@@ -67,7 +67,8 @@
   }
 
   App.onStatus(data => {
-    running = data.status === 'running';
+    // Klipper not ready greys the page out too (issue #272).
+    running = data.status === 'running' || !App.isKlippyReady(data);
     applyRunningState();
     const toolhead = data.toolhead || {};
     renderNotHomedBanner(toolhead.homed_axes, !!data.homing_invalidated);

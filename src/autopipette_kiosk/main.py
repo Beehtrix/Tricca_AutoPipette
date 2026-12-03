@@ -844,6 +844,28 @@ async def cancel_run() -> RunStatus:
     return await _run_control(_control_requests.run_cancel())
 
 
+@app.post("/stop", response_model=RunStatus)
+async def emergency_stop() -> RunStatus:
+    """Send an emergency stop (the header's STOP, issue #267), over `run.stop`.
+
+    Returns:
+        The run status after the stop was sent.
+    """
+    return await _run_control(_control_requests.run_stop())
+
+
+@app.post("/firmware_restart", response_model=CommandResultResponse)
+async def firmware_restart() -> CommandResultResponse:
+    """Restart Klipper's firmware (the fault banner's button, issue #272).
+
+    Routing only, over `util.firmware_restart`.
+
+    Returns:
+        The forwarded `CommandResult`; `ok=False` while a run is active.
+    """
+    return await _dispatch_control_request(_control_requests.firmware_restart())
+
+
 @app.post("/command", response_model=CommandResultResponse)
 async def run_command(req: CommandRequest) -> CommandResultResponse:
     """Run one typed command (the Commands page), over `util.command`.

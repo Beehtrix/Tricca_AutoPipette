@@ -472,6 +472,12 @@ class ControlServer:
             return _run_status_to_dict(await self.service.resume_run())
         if method == "run.stop":
             return _run_status_to_dict(await self.service.stop_run())
+        if method == "util.firmware_restart":
+            # Outside the dispatch lock, like run.stop: it must work while
+            # a command is stuck holding it.
+            return dataclasses.asdict(
+                await asyncio.to_thread(self.service.firmware_restart)
+            )
         if method == "protocols.list":
             return {"protocols": self.service.list_protocols()}
         if method == "daemon.ping":

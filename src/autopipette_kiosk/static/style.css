@@ -24,6 +24,7 @@
   --muted:     #64748b;
   --success:   #22c55e;
   --error:     #ef4444;
+  --stop:      #dc2626; /* STOP's fill: red is for STOP and faults only (#266) */
   --running:   #f59e0b;
   --radius:    8px;
   --mono:      "JetBrains Mono", "Fira Code", "Cascadia Code", monospace;
@@ -52,9 +53,37 @@ html, body {
 .shell {
   display: grid;
   grid-template-rows: 48px auto 44px 1fr; /* header, notice line, tabs, page */
+  grid-template-columns: minmax(0, 1fr) auto; /* chrome, STOP */
   height: 100vh;
   overflow: hidden;
 }
+.shell > header, .notice-line, .tab-bar { grid-column: 1; }
+.shell > main { grid-column: 1 / -1; grid-row: 4; }
+
+/* ── STOP (issue #267): the top-right corner, across header, notice line
+   and tabs, so it is the largest target (>= 12 mm, ~90 px on nick) without
+   a taller header. One tap; greyed out only when tapd is lost (#273). ── */
+.stop-btn {
+  grid-column: 2;
+  grid-row: 1 / 4;
+  width: 96px;
+  min-height: 92px;
+  border: none;
+  background: var(--stop);
+  color: #fff;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+.stop-btn:active { filter: brightness(0.85); }
+html.disconnected .stop-btn {
+  background: var(--surface2);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.stop-sub { display: none; font-size: 13px; font-weight: 600; letter-spacing: 0; }
+html.disconnected .stop-sub { display: block; }
 
 /* ── Header ── */
 header {
@@ -224,14 +253,12 @@ header {
   border-bottom-color: var(--accent);
 }
 
-/* ── Breakpoint banner — overlays the top of <main>, doesn't consume a grid row ── */
+/* ── Breakpoint banner — sits above the page in <main>'s flow, so it never
+   covers controls (the page below shrinks instead) ── */
 .breakpoint-banner {
   display: none;
-  position: absolute;
-  top: 0;
-  left: 12px;
-  right: 12px;
-  z-index: 50;
+  margin: 8px 12px 0;
+  flex-shrink: 0;
   align-items: center;
   gap: 10px;
   background: color-mix(in srgb, var(--running) 14%, var(--surface));
@@ -281,7 +308,31 @@ header {
 .bp-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .bp-btn.continue { background: var(--success); color: #06240f; min-width: 112px; height: var(--tap-xl); font-size: 16px; }
-.bp-btn.abort    { background: var(--error); color: #2a0a0a; padding: 0 12px; font-size: 13px; }
+.bp-btn.abort    { background: var(--surface2); color: var(--text); border: 1px solid var(--border); padding: 0 12px; font-size: 13px; }
+
+/* Klipper fault banner (issue #272): overlays <main>'s top like the paused
+   banner, above it, in the fault red. */
+.fault-banner {
+  display: none;
+  margin: 8px 12px 0;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  background: color-mix(in srgb, var(--error) 18%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--error) 55%, var(--border));
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.fault-banner.active { display: flex; }
+.fault-title { font-size: 16px; font-weight: 700; color: var(--error); }
+.fault-msg { font-size: 15px; color: var(--text); white-space: pre-line; overflow-wrap: anywhere; }
+.bp-btn.fault-action {
+  flex-shrink: 0;
+  height: var(--tap-xl);
+  font-size: 16px;
+  background: var(--accent);
+  color: #fff;
+}
 
 /* In-page two-step confirm (App.confirmTap) */
 .confirm-group { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
@@ -295,14 +346,15 @@ header {
   font-weight: 700;
   cursor: pointer;
 }
-.confirm-yes { background: var(--error); color: #2a0a0a; }
+.confirm-yes { background: var(--running); color: #2a1a00; }
 .confirm-no  { background: var(--surface2); color: var(--text); }
 
 /* ── Pages ── */
 /* main fills the shell's 1fr row; overflow:hidden clips any absolutely
    positioned children and gives .page.active a bounded height to scroll in */
 .shell > main {
-  position: relative; /* the paused-run banner overlays its top */
+  display: flex;
+  flex-direction: column; /* banners first, then the active page */
   overflow: hidden;
   min-height: 0;
 }
@@ -311,7 +363,8 @@ header {
 
 .page.active {
   display: grid;
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
@@ -2062,7 +2115,7 @@ html.desktop-mode .layout-toggle-btn {
   display: none;
   position: fixed;
   top: 52px;
-  right: 12px;
+  right: 108px; /* clear of STOP */
   z-index: 100;
   flex-direction: column;
   gap: 8px;

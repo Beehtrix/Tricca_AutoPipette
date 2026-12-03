@@ -71,6 +71,12 @@ _BUILDER_CALLS: list[
         "printer.restart",
         NO_PARAMS,
     ),
+    (
+        "printer_firmware_restart",
+        lambda r: r.printer_firmware_restart(),
+        "printer.firmware_restart",
+        NO_PARAMS,
+    ),
     # ---- Printer Status ----
     (
         "printer_objects_list",
