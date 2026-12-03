@@ -57,8 +57,10 @@ const App = (() => {
   // Whether Klipper can take commands. No state at all (tapd without a
   // Moonraker connection) isn't a fault. While it's false the kiosk greys
   // out Home, Load/Run, Move, Calibrate and Commands (issue #272).
+  // Only an explicit 'ready' counts: no state yet means tapd hasn't heard
+  // from Klipper, which fails closed like 'unknown' (issue #303).
   function isKlippyReady(s) {
-    return !s.klippy_state || s.klippy_state === 'ready';
+    return s.klippy_state === 'ready';
   }
 
   // A page lock banner's text, '' for no lock: the run lock wins over
@@ -168,7 +170,7 @@ const App = (() => {
         msg: [reason, 'Needs the Klipper config fixed: call a technician'].filter(Boolean).join('\n'),
       };
     }
-    if (!isKlippyReady(s)) return { title: `Klipper ${state}`, msg: 'Waiting for Klipper…' };
+    if (!isKlippyReady(s)) return { title: `Klipper ${state || 'unknown'}`, msg: 'Waiting for Klipper…' };
     if (state === 'ready' && !isHomed(s) && !isRunActive(s.status)) {
       return { title: 'Home required', msg: 'Home all axes before continuing.', action: 'home' };
     }
