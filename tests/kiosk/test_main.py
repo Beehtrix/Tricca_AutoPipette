@@ -835,11 +835,48 @@ class TestRunResumeAndCancel:
 
             assert ws.receive_json()["last_job"] == job
 
+    @pytest.mark.parametrize("klippy_state", [None, "unknown"])
+    def test_an_unknown_klipper_state_reads_unhomed(
+        self,
+        kiosk_client: TestClient,
+        monkeypatch: pytest.MonkeyPatch,
+        klippy_state: str | None,
+    ) -> None:
+        # Not heard from Klipper yet is not ready (issue #303).
+        monkeypatch.setattr(
+            kiosk_main,
+            "_current_toolhead",
+            {"position": [1, 2, 3], "homed_axes": "xyz"},
+        )
+        monkeypatch.setattr(
+            kiosk_main,
+            "_live_axes",
+            {
+                "gcode_macro _PLATE_STATE": {"plate1": 1},
+                "stepper_enable": {"steppers": {"manual_stepper plate1": True}},
+            },
+        )
+        monkeypatch.setattr(
+            kiosk_main,
+            "_current_run",
+            kiosk_main.RunStatus(status="idle", message="", klippy_state=klippy_state),
+        )
+        with kiosk_client.websocket_connect("/ws/status") as ws:
+            pushed = ws.receive_json()
+
+        assert pushed["toolhead"]["homed_axes"] == ""
+        assert pushed["plate_axes"] == {"positions": {}, "homed": {}}
+
     def test_a_klipper_shutdown_reaches_the_browser_and_reads_unhomed(
         self, kiosk_client: TestClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         # Klipper sends nothing while shut down, so the last relayed
         # homed state can't be trusted (issue #258).
+        monkeypatch.setattr(
+            kiosk_main,
+            "_current_run",
+            kiosk_main.RunStatus(status="idle", message="", klippy_state="ready"),
+        )
         monkeypatch.setattr(
             kiosk_main,
             "_current_toolhead",

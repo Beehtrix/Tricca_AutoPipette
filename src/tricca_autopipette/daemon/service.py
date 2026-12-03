@@ -4940,14 +4940,15 @@ class AutoPipetteService:
             ``last_job`` (``{filename, state, message}`` for the last
             immediate job Klipper finished, or None while one is pending),
             ``klippy_state`` (``ready``, ``shutdown``, ``disconnected``...;
-            None without a Moonraker connection) and ``klippy_message``.
+            ``unknown`` until Moonraker reports it, so always without a
+            Moonraker connection, issue #303) and ``klippy_message``.
         """
         state = self.moonraker_state
         return {
             **self._current.to_dict(),
             "homing_invalidated": self._homing_invalidated,
             "last_job": self._last_job,
-            "klippy_state": state.klippy_state if state is not None else None,
+            "klippy_state": state.klippy_state if state is not None else "unknown",
             "klippy_message": state.klippy_message if state is not None else "",
         }
 

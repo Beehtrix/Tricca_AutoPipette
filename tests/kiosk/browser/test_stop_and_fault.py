@@ -32,9 +32,11 @@ from tricca_autopipette.daemon.service import RunStatus
 TABS = ["run", "protocols", "tips", "move", "deck", "settings", "calibrate", "commands"]
 
 
-def _klippy(plane: LiveControlPlane, state: str, message: str = "") -> None:
+def _klippy(plane: LiveControlPlane, state: str | None, message: str = "") -> None:
     machine = cast("FakeMoonrakerState", plane.service.moonraker_state)
-    machine.klippy_state, machine.klippy_message = state, message
+    # None stands in for a status with no Klipper state at all; the fake is
+    # typed str, but the kiosk must handle a missing field too.
+    machine.klippy_state, machine.klippy_message = cast("str", state), message
     plane.service._broadcast_status()
 
 
@@ -180,12 +182,13 @@ def test_error_banner_asks_for_a_technician_without_a_button(
     expect(banner.get_by_role("button")).to_have_count(0)
 
 
-@pytest.mark.parametrize("state", ["startup", "disconnected"])
+# "unknown" or no state at all: Klipper not heard from yet (issue #303).
+@pytest.mark.parametrize("state", ["startup", "disconnected", "unknown", None])
 def test_startup_banner_waits_without_a_button(
     page: Page,
     live_kiosk_server: LiveKioskServer,
     live_control_plane: LiveControlPlane,
-    state: str,
+    state: str | None,
 ) -> None:
     page.goto(live_kiosk_server.url)
     _klippy(live_control_plane, state)
@@ -193,6 +196,7 @@ def test_startup_banner_waits_without_a_button(
 
     expect(banner).to_contain_text("Waiting for Klipper…")
     expect(banner.get_by_role("button")).to_have_count(0)
+    expect(page.locator("#homeBtn")).to_be_disabled()
 
 
 def test_the_run_card_says_stopped_with_the_reason(

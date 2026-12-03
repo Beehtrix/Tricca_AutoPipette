@@ -52,3 +52,14 @@ def test_a_klippy_state_change_is_pushed(svc: AutoPipetteService) -> None:
 
     assert pushes[-1]["klippy_state"] == "shutdown"
     assert pushes[-1]["klippy_message"] == "Emergency stop"
+
+
+def test_without_moonraker_klippys_state_is_unknown(
+    svc: AutoPipetteService,
+) -> None:
+    # Issue #303: `tapd --no-connect` never hears from Klippy.
+    svc.moonraker_state = None
+
+    status = svc.status_dict()
+
+    assert status["klippy_state"] == "unknown"
