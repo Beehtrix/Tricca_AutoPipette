@@ -3,11 +3,11 @@
 // The session (targets, commanded travel, masses, which step is due) lives
 // in the daemon; this page only shows `data.step` and posts the one action
 // that step allows, so a reload or a tab switch resumes where it left off.
-// While a run holds the config lock every control is disabled, same as the
-// Settings page.
+// While a run holds the config lock, or Klipper isn't ready, every control
+// is disabled and the banner says which (App.lockReason).
 (() => {
   const LOCK_REASON = 'Locked while a protocol is running.';
-  let locked = false;
+  let locked = '';
   let session = { active: false };
 
   const $ = id => document.getElementById(id);
@@ -140,13 +140,14 @@
 
   function applyLock() {
     $('page-calibrate').querySelectorAll('input, select, button').forEach(el => {
-      el.disabled = locked;
+      el.disabled = !!locked;
     });
-    $('calLockBanner').classList.toggle('active', locked);
+    $('calLockBanner').classList.toggle('active', !!locked);
+    $('calLockReason').textContent = locked;
   }
 
   App.onStatus(data => {
-    locked = !!data.config_locked;
+    locked = App.lockReason(!!data.config_locked, data);
     applyLock();
   });
 

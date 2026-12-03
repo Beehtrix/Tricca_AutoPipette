@@ -43,6 +43,13 @@
     </div>
   </header>
 
+  <!-- Emergency stop (issue #267): one tap, always on screen, top right,
+       spanning the header, notice line and tabs. Greys out when the kiosk
+       has lost tapd (`html.disconnected`, issue #273). -->
+  <button class="stop-btn" id="stopBtn" title="Emergency stop (M112)">
+STOP<span class="stop-sub">unavailable</span>
+  </button>
+
   <!-- Result of the last header/banner action (app.js's App.notice, issue #270) -->
   <div class="notice-line" id="noticeLine" role="status"></div>
 
@@ -82,6 +89,18 @@
         <button class="bp-btn continue" id="pauseResumeBtn">Resume</button>
         <button class="bp-btn abort" id="pauseCancelBtn">Cancel</button>
       </div>
+    </div>
+
+    <!-- Klipper fault banner (issue #272), on every tab while Klipper isn't
+         ready, then "Home required" until a full home. app.js fills it. -->
+    <div class="fault-banner" id="faultBanner" role="alert">
+      <div class="breakpoint-icon">⚠</div>
+      <div class="breakpoint-text">
+        <div class="fault-title" id="faultTitle"></div>
+        <div class="fault-msg" id="faultMsg"></div>
+      </div>
+      <button class="bp-btn fault-action" id="faultRestartBtn" hidden>Restart firmware</button>
+      <button class="bp-btn fault-action" id="faultHomeBtn" hidden>Home</button>
     </div>
 
     <!-- Protocols page: pick a protocol, Check it, Load it onto the Run page -->
@@ -140,7 +159,6 @@
           <button class="cancel-btn" id="cancelBtn" disabled>Cancel</button>
         </div>
         <div class="run-control-feedback" id="runFeedback" role="status"></div>
-        <div class="run-control-note">Cancel is not an emergency stop.</div>
       </div>
     </div>
 
@@ -300,7 +318,7 @@
     <!-- Calibrate page (issue #26) -->
     <div class="page" id="page-calibrate">
       <div class="settings-banner lock" id="calLockBanner">
-        <span>🔒</span> Locked while a protocol is running.
+        <span>🔒</span> <span id="calLockReason"></span>
       </div>
       <div class="tips-hint">
         Gravimetric calibration of the active pipette, with water. Each point dispenses
@@ -351,7 +369,7 @@
     <!-- Commands page: one typed command, as in tap or a protocol file -->
     <div class="page" id="page-commands">
       <div class="settings-banner lock" id="commandLock">
-        <span>🔒</span> Locked while a protocol is running.
+        <span>🔒</span> <span id="commandLockReason"></span>
       </div>
       <div class="tips-hint">
         Type one command, as in <code>tap</code> or a protocol file, e.g.
