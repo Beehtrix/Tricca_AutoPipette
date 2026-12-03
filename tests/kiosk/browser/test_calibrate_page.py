@@ -108,3 +108,20 @@ def test_the_wizard_is_locked_while_a_run_is_active(
     expect(page.locator("#calLockBanner")).to_be_visible()
     expect(page.locator("#calStartBtn")).to_be_disabled()
     expect(page.locator("#page-calibrate button:enabled")).to_have_count(0)
+
+
+@pytest.mark.usefixtures("local_pipettes")
+def test_the_step_title_shows_microlitres_not_ml(
+    page: Page, live_kiosk_server_with_plates: LiveKioskServer
+) -> None:
+    """Issue #274: a CSS uppercase turned microlitres into a capital mu, read as ML."""
+    _open(page, live_kiosk_server_with_plates)
+    page.select_option("#calSourceSelect", "plate_a")
+    page.select_option("#calDestSelect", "plate_a")
+    page.fill("#calVolumesInput", "20, 50")
+    page.click("#calStartBtn")
+
+    title = page.locator("#calStepTitle")
+    expect(title).to_contain_text("Point 1 of 2")
+    # inner_text reflects CSS text-transform, unlike text_content.
+    assert "20.0 \u00b5L target" in title.inner_text()

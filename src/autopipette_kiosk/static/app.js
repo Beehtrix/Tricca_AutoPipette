@@ -58,8 +58,10 @@ const App = (() => {
   // Whether Klipper can take commands. No state at all (tapd without a
   // Moonraker connection) isn't a fault. While it's false the kiosk greys
   // out Home, Load/Run, Move, Calibrate and Commands (issue #272).
+  // Only an explicit 'ready' counts: no state yet means tapd hasn't heard
+  // from Klipper, which fails closed like 'unknown' (issue #303).
   function isKlippyReady(s) {
-    return !s.klippy_state || s.klippy_state === 'ready';
+    return s.klippy_state === 'ready';
   }
 
   // A page lock banner's text, '' for no lock: the run lock wins over
@@ -161,14 +163,17 @@ const App = (() => {
   // Outside a run it also shows a failed immediate job (e.g. a Home that
   // Klipper cancelled), with Klipper's message (issue #187).
   // Klipper not ready (shut down, restarting, disconnected) wins over both:
-  // nothing else it reports holds until it is (issue #258).
+  // nothing else it reports holds until it is (issue #258). A state not
+  // yet reported (`unknown`, or missing) isn't ready either (issue #303).
   function renderStatusPill() {
     const pill  = document.getElementById('statusPill');
     const label = document.getElementById('statusPillLabel');
     const klippy = status.klippy_state;
-    if (klippy && klippy !== 'ready') {
+    if (klippy !== 'ready') {
       pill.className = 'status-pill error';
-      label.textContent = `Klipper ${klippy}`;
+      label.textContent = klippy && klippy !== 'unknown'
+        ? `Klipper ${klippy}`
+        : 'Waiting for Klipper';
       pill.title = status.klippy_message || '';
       return;
     }
@@ -218,7 +223,7 @@ const App = (() => {
         msg: [reason, 'Needs the Klipper config fixed: call a technician'].filter(Boolean).join('\n'),
       };
     }
-    if (!isKlippyReady(s)) return { title: `Klipper ${state}`, msg: 'Waiting for Klipper…' };
+    if (!isKlippyReady(s)) return { title: `Klipper ${state || 'unknown'}`, msg: 'Waiting for Klipper…' };
     if (state === 'ready' && !isHomed(s) && !isRunActive(s.status)) {
       return { title: 'Home required', msg: 'Home all axes before continuing.', action: 'home' };
     }

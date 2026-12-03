@@ -1562,30 +1562,36 @@ class AutoPipetteService:
     @require_homed("move")
     @persist_tip_liquid_state
     def move(self, args: MoveArgs) -> CommandResult:
-        """Move to absolute XYZ coordinates.
+        """Move to absolute XYZ coordinates; an axis left None stays put.
 
         Args:
-            args: Target x/y/z coordinates in millimeters.
+            args: Target x/y/z coordinates in millimeters (None = stay).
 
         Returns:
             Result describing the completed move.
 
         Raises:
             NotHomedError: If the pipette is not homed.
+            ValueError: If no axis is given.
         """  # ruff: ignore[docstring-extraneous-exception]
+        if args.x is None and args.y is None and args.z is None:
+            raise ValueError(
+                "move needs at least one axis ('-' leaves one where it is)"
+            )
         autopipette = self._autopipette
-        coor = Coordinate(x=args.x, y=args.y, z=args.z)
-        # note_action here (rather than inside move_to itself) because
-        # move_to is also used internally as a raw positioning primitive by
-        # aspirate/dispense/tip-handling, which already log their own,
-        # higher-level action -- logging every move_to call would duplicate
-        # or drown those out.
-        autopipette.note_action(f"Moving to X:{args.x} Y:{args.y} Z:{args.z}")
-        autopipette.move_to(coor)
-        self.output_gcode(autopipette.get_gcode())
-        return CommandResult(
-            ok=True, message=f"Moving to X:{args.x} Y:{args.y} Z:{args.z}"
+        target = " ".join(
+            f"{axis}:{'stay' if value is None else value}"
+            for axis, value in (("X", args.x), ("Y", args.y), ("Z", args.z))
         )
+        # note_action here (rather than inside move_axes itself) because
+        # move_axes is also the raw positioning primitive under
+        # aspirate/dispense/tip-handling (via move_to), which already log
+        # their own, higher-level action -- logging every move would
+        # duplicate or drown those out.
+        autopipette.note_action(f"Moving to {target}")
+        autopipette.move_axes(x=args.x, y=args.y, z=args.z)
+        self.output_gcode(autopipette.get_gcode())
+        return CommandResult(ok=True, message=f"Moving to {target}")
 
     @refuse_print_during_run
     @require_homed("move_loc")
@@ -4934,14 +4940,15 @@ class AutoPipetteService:
             ``last_job`` (``{filename, state, message}`` for the last
             immediate job Klipper finished, or None while one is pending),
             ``klippy_state`` (``ready``, ``shutdown``, ``disconnected``...;
-            None without a Moonraker connection) and ``klippy_message``.
+            ``unknown`` until Moonraker reports it, so always without a
+            Moonraker connection, issue #303) and ``klippy_message``.
         """
         state = self.moonraker_state
         return {
             **self._current.to_dict(),
             "homing_invalidated": self._homing_invalidated,
             "last_job": self._last_job,
-            "klippy_state": state.klippy_state if state is not None else None,
+            "klippy_state": state.klippy_state if state is not None else "unknown",
             "klippy_message": state.klippy_message if state is not None else "",
         }
 

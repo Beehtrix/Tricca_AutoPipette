@@ -218,21 +218,24 @@ STOP<span class="stop-sub">unavailable</span>
           <div class="coord-fields">
             <div class="coord-field">
               <label for="moveXInput">X</label>
-              <input type="number" inputmode="decimal" step="any" class="coord-input" id="moveXInput">
+              <input type="number" inputmode="decimal" step="any" class="coord-input" id="moveXInput" placeholder="--">
               <div class="coord-live" id="moveXLive">--</div>
             </div>
             <div class="coord-field">
               <label for="moveYInput">Y</label>
-              <input type="number" inputmode="decimal" step="any" class="coord-input" id="moveYInput">
+              <input type="number" inputmode="decimal" step="any" class="coord-input" id="moveYInput" placeholder="--">
               <div class="coord-live" id="moveYLive">--</div>
             </div>
             <div class="coord-field">
               <label for="moveZInput">Z</label>
-              <input type="number" inputmode="decimal" step="any" class="coord-input" id="moveZInput">
+              <input type="number" inputmode="decimal" step="any" class="coord-input" id="moveZInput" placeholder="--">
               <div class="coord-live" id="moveZLive">--</div>
             </div>
           </div>
-          <button class="move-go-btn" id="moveAbsGoBtn">Go</button>
+          <div class="move-abs-actions">
+            <button class="move-go-btn" id="moveAbsGoBtn">Go: type a target</button>
+            <button class="move-clear-btn" id="moveAbsClearBtn">Clear</button>
+          </div>
           <div class="move-feedback" id="moveAbsFeedback"></div>
         </div>
 

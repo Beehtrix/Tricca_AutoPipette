@@ -99,8 +99,9 @@ class RunStatus(BaseModel):
     # How the last immediate job (e.g. Home) ended, `{filename, state,
     # message}`, or None while one is pending or none has run (issue #187).
     last_job: dict[str, str] | None = None
-    # Klippy's own state (`ready`, `shutdown`, `disconnected`...; None while
-    # tapd has no Moonraker connection) and its message (issue #258).
+    # Klippy's own state (`ready`, `shutdown`, `disconnected`...; `unknown`
+    # until Moonraker reports it, None until tapd does; anything but `ready`
+    # reads unhomed, issues #258/#303) and its message.
     klippy_state: str | None = None
     klippy_message: str = ""
 
@@ -185,11 +186,14 @@ class CalibrateRecordRequest(BaseModel):
 
 
 class MoveRequest(BaseModel):
-    """Request body for `POST /move` (absolute XYZ, mirrors `MoveArgs`)."""
+    """Request body for `POST /move` (absolute XYZ, mirrors `MoveArgs`).
 
-    x: float
-    y: float
-    z: float
+    An omitted axis stays where it is (issue #268).
+    """
+
+    x: float | None = None
+    y: float | None = None
+    z: float | None = None
 
 
 class MoveLocRequest(BaseModel):
@@ -261,7 +265,7 @@ _ws_clients: set[WebSocket] = set()
 
 
 def _announce_to_tapd(client: WebSocketClient) -> None:
-    """Identify this connection to tapd and ask it to relay live updates.
+    """Identify this connection to tapd, subscribe, and read its run status.
 
     Both belong to one connection, so this runs on every connect.
 
@@ -1374,10 +1378,11 @@ def _status_payload() -> dict[str, Any]:
         and `plate_axes` has nothing in it (issue #258).
     """
     plate_axes: dict[str, Any]
-    if _current_run.klippy_state in {None, "ready"}:
+    if _current_run.klippy_state == "ready":
         toolhead, plate_axes = dict(_current_toolhead), _plate_axes_payload()
     else:
-        # Klipper sends nothing while it isn't ready: fail closed (#258).
+        # Klipper sends nothing while it isn't ready, and before it has said
+        # anything nothing is known: fail closed (#258, #303).
         toolhead = {**_current_toolhead, "homed_axes": ""}
         plate_axes = {"positions": {}, "homed": {}}
     return {

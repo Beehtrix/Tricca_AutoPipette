@@ -74,7 +74,7 @@ class ControlRequests(JsonRpcRequestBuilder):
         """Build a request to move to absolute XYZ coordinates.
 
         Args:
-            args: Target x/y/z coordinates in millimeters.
+            args: Target x/y/z coordinates in millimeters (None = stay).
 
         Returns:
             Request to perform the move.

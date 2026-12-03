@@ -25,12 +25,20 @@ from tricca_autopipette.daemon.moonraker_state import (
 from tricca_autopipette.moonraker.moonraker_requests import MoonrakerRequests
 
 
-def _tracker(client: FakeWebSocketClient) -> MoonrakerStateTracker:
-    return MoonrakerStateTracker(
+def _tracker(
+    client: FakeWebSocketClient, *, klippy_ready: bool = True
+) -> MoonrakerStateTracker:
+    # By default Klippy has already reported `ready`: a fresh tracker reads
+    # it `unknown` until Moonraker says otherwise (issue #303), which would
+    # fail every homed gate closed.
+    tracker = MoonrakerStateTracker(
         client,  # type: ignore[arg-type]
         MoonrakerRequests(),
         spawn=lambda work: work(),
     )
+    if klippy_ready:
+        tracker._apply_status({"webhooks": {"state": "ready"}})
+    return tracker
 
 
 class TestStart:
@@ -470,6 +478,35 @@ class TestKlippyState:
         tracker.start()
         assert tracker.is_homed()
         return tracker
+
+    def test_unknown_until_moonraker_reports_fails_gates_closed(
+        self, fake_websocket_client: FakeWebSocketClient
+    ) -> None:
+        # Issue #303: a snapshot without webhooks says nothing about Klippy.
+        fake_websocket_client.queue_response({
+            "result": {
+                "status": {
+                    "toolhead": {"homed_axes": "xyz"},
+                    "gcode_macro _PLATE_STATE": {"plate1": 1},
+                    "stepper_enable": {"steppers": {"manual_stepper plate1": True}},
+                    "gcode_move": {
+                        "position": [0.0, 0.0, 0.0, 0.0, 12.0],
+                        "axis_map": {"X": 0, "Y": 1, "Z": 2, "E": 3, "U": 4},
+                    },
+                }
+            }
+        })
+        tracker = _tracker(fake_websocket_client, klippy_ready=False)
+        assert tracker.klippy_state == "unknown"
+
+        tracker.start()
+
+        assert tracker.klippy_state == "unknown"
+        assert not tracker.klippy_ready
+        assert not tracker.is_homed()
+        assert tracker.homed_axes == frozenset()
+        assert not tracker.is_plate_homed("plate1")
+        assert tracker.axis_position("U") is None
 
     def test_subscribes_to_webhooks(
         self, fake_websocket_client: FakeWebSocketClient

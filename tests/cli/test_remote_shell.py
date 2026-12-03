@@ -335,6 +335,19 @@ class TestKlippyStateAlert:
         alerts = [a.msg for a in list(shell._alert_queue)[before:]]
         assert alerts == ["[klipper:shutdown] Emergency stop", "[klipper:ready]"]
 
+    def test_a_klipper_not_yet_heard_from_is_shown(self, shell: RemoteTapShell) -> None:
+        # Issue #303: tapd reports `unknown` until Moonraker says anything.
+        before = len(shell._alert_queue)
+
+        shell._on_run_status({
+            "status": "idle",
+            "message": "",
+            "klippy_state": "unknown",
+        })
+
+        alerts = [a.msg for a in list(shell._alert_queue)[before:]]
+        assert "[klipper:unknown]" in alerts
+
 
 class TestValidateCommand:
     """Issue #36: `validate <file>` dry-runs a protocol over the control plane."""
