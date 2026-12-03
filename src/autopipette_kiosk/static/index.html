@@ -75,6 +75,7 @@ STOP<span class="stop-sub">unavailable</span>
   </nav>
 
   <main>
+    <div class="last-known" id="lastKnown">Last known</div>
     <!-- Global paused-run banner: reachable from any tab, not scoped to the
          Run page's DOM (issue #25's Q2) -- an operator reloading tips on the
          Tips tab must still see the pause and resume it. A `break` line or an
@@ -89,6 +90,14 @@ STOP<span class="stop-sub">unavailable</span>
         <button class="bp-btn continue" id="pauseResumeBtn">Resume</button>
         <button class="bp-btn abort" id="pauseCancelBtn">Cancel</button>
       </div>
+    </div>
+
+    <!-- Lost-connection banner (issue #273): app.js shows it about 2 s after
+         either link drops, and adds the power hint after 60 s. -->
+    <div class="conn-lost-banner" id="connLostBanner" role="alert">
+      <div class="conn-lost-title">Lost connection to the machine: reconnecting…</div>
+      <small class="conn-lost-link" id="connLostLink"></small>
+      <div class="conn-lost-hint" id="connLostHint">If this doesn't clear, power the machine off and on.</div>
     </div>
 
     <!-- Klipper fault banner (issue #272), on every tab while Klipper isn't

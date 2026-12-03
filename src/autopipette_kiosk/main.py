@@ -330,6 +330,9 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
         await asyncio.to_thread(_announce_to_tapd, client)
     # A new tapd connection forgets both (a tapd crash-restart, #258).
     client.on_connect(lambda: _announce_to_tapd(client))
+    # The browser shows the kiosk-to-tapd link from `tapd_connected` (#273).
+    client.on_connect(_schedule_broadcast)
+    client.on_disconnect(_schedule_broadcast)
     _control_client = client
 
     try:
@@ -1242,6 +1245,12 @@ def _on_run_status_notification(params: Any) -> None:  # ruff:ignore[any-type]
         asyncio.run_coroutine_threadsafe(_broadcast_status(), _main_loop)
 
 
+def _schedule_broadcast() -> None:
+    """Push the status to every browser from a non-event-loop thread."""
+    if _main_loop is not None:
+        asyncio.run_coroutine_threadsafe(_broadcast_status(), _main_loop)
+
+
 def _first_status_dict(raw_params: Any) -> dict[str, Any] | None:  # ruff:ignore[any-type]
     """Extract the status dict from a Moonraker `notify_status_update`'s params.
 
@@ -1363,9 +1372,10 @@ def _status_payload() -> dict[str, Any]:
         `toolhead` (`{"position", "homed_axes"}`, either possibly still
         None if no live update has arrived yet -- see
         `_on_raw_event_notification`), `plate_axes`
-        (`_plate_axes_payload`), `config_locked` and
-        `homing_invalidated`. While Klipper isn't ready, `homed_axes` is
-        empty and `plate_axes` has nothing in it (issue #258).
+        (`_plate_axes_payload`), `config_locked`, `homing_invalidated`
+        and `tapd_connected` (whether the kiosk's own link to `tapd` is
+        up, issue #273). While Klipper isn't ready, `homed_axes` is empty
+        and `plate_axes` has nothing in it (issue #258).
     """
     plate_axes: dict[str, Any]
     if _current_run.klippy_state == "ready":
@@ -1381,6 +1391,8 @@ def _status_payload() -> dict[str, Any]:
         "plate_axes": plate_axes,
         "config_locked": _config_locked,
         "homing_invalidated": _homing_invalidated,
+        "tapd_connected": _control_client is not None
+        and _control_client.is_connected(),
     }
 
 

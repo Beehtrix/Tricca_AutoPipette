@@ -490,3 +490,25 @@ class TestOnConnect:
             assert _poll_until(lambda: results == ["pong"])
         finally:
             client.stop()
+
+
+class TestOnDisconnect:
+    """`on_disconnect` callbacks run when a live connection drops (#273)."""
+
+    def test_callback_runs_when_the_server_closes_the_connection(
+        self, real_server: ServerFactory
+    ) -> None:
+        async def handler(websocket: ServerConnection) -> None:
+            await websocket.close()
+
+        url = real_server(handler)
+        client = WebSocketClient(url)
+        drops: list[bool] = []
+        client.on_disconnect(lambda: drops.append(client.is_connected()))
+        client.start()
+        try:
+            # Reported as already down, so a reader of is_connected agrees.
+            assert _poll_until(lambda: bool(drops))
+            assert drops[0] is False
+        finally:
+            client.stop()

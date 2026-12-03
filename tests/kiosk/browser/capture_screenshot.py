@@ -222,6 +222,10 @@ def _no_connection(rig: Rig) -> None:
     rig.page.route_web_socket("**/ws/status", lambda ws: ws.close())
 
 
+def _connection_lost_banner(rig: Rig) -> None:
+    rig.page.locator("#connLostBanner.active").wait_for()  # shows after 2 s
+
+
 def _home_refused(rig: Rig) -> None:
     rig.page.route(
         "**/home",
@@ -350,7 +354,7 @@ STATES: dict[str, State] = {
     "stop_unavailable": State(after=_lost_tapd),
     "failed_home": State(daemon=_failed_home),
     "home_refused": State(before=_home_refused, after=_click("#homeBtn")),
-    "reconnecting": State(before=_no_connection),
+    "reconnecting": State(before=_no_connection, after=_connection_lost_banner),
     "not_homed": State("move", before=_not_homed),
     "jog_refused": State("move", before=_not_homed, after=_click(".dpad-zminus")),
     "no_plates": State("move", before=_no_plates),
