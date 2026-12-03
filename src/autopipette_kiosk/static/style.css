@@ -51,7 +51,7 @@ html, body {
 /* ── Shell grid: header 48px + tabs 44px = 92px chrome ── */
 .shell {
   display: grid;
-  grid-template-rows: 48px 44px 1fr;
+  grid-template-rows: 48px auto 44px 1fr; /* header, notice line, tabs, page */
   height: 100vh;
   overflow: hidden;
 }
@@ -155,9 +155,17 @@ header {
 .home-btn:hover:not(:disabled) { background: var(--border); }
 .home-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-.home-feedback {
-  display: none; /* hide in tight header; errors surfaced via status pill */
+.notice-line {
+  padding: 6px 12px;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  overflow-wrap: anywhere;
 }
+.notice-line:empty { padding: 0; border-bottom: none; }
+.notice-line.error { color: var(--error); }
 
 /* Connection indicator — compact dot only, no text label */
 .conn-indicator {
@@ -216,11 +224,11 @@ header {
   border-bottom-color: var(--accent);
 }
 
-/* ── Breakpoint banner — fixed overlay, doesn't consume a grid row ── */
+/* ── Breakpoint banner — overlays the top of <main>, doesn't consume a grid row ── */
 .breakpoint-banner {
   display: none;
-  position: fixed;
-  top: 92px; /* header 48px + tab-bar 44px */
+  position: absolute;
+  top: 0;
   left: 12px;
   right: 12px;
   z-index: 50;
@@ -255,7 +263,9 @@ header {
   white-space: nowrap;
 }
 
-.breakpoint-actions { display: flex; gap: 8px; flex-shrink: 0; }
+/* Resume is the large primary; Cancel sits at the far side, at least one
+   button width away (issue #271). */
+.breakpoint-actions { display: flex; align-items: center; gap: 112px; flex-shrink: 0; }
 
 /* ── Lost connection (issue #273) ──
    app.js sets html.disconnected while either link is down: the page is
@@ -264,8 +274,8 @@ header {
    Other modules key on html.disconnected too (STOP, #267). */
 .conn-lost-banner {
   display: none;
-  position: fixed;
-  top: 92px; /* header 48px + tab-bar 44px */
+  position: absolute; /* top of <main>, like the paused-run banner */
+  top: 0;
   left: 0;
   right: 0;
   z-index: 60; /* over the paused-run banner, whose buttons are inert */
@@ -315,14 +325,29 @@ html.disconnected #statusPill {
 .bp-btn:active { transform: scale(0.97); }
 .bp-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-.bp-btn.continue { background: var(--success); color: #06240f; }
-.bp-btn.abort    { background: var(--error); color: #2a0a0a; }
+.bp-btn.continue { background: var(--success); color: #06240f; min-width: 112px; height: var(--tap-xl); font-size: 16px; }
+.bp-btn.abort    { background: var(--error); color: #2a0a0a; padding: 0 12px; font-size: 13px; }
+
+/* In-page two-step confirm (App.confirmTap) */
+.confirm-group { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.confirm-question { font-size: 14px; font-weight: 600; white-space: nowrap; }
+.confirm-group button {
+  height: var(--tap-min);
+  padding: 0 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.confirm-yes { background: var(--error); color: #2a0a0a; }
+.confirm-no  { background: var(--surface2); color: var(--text); }
 
 /* ── Pages ── */
 /* main fills the shell's 1fr row; overflow:hidden clips any absolutely
    positioned children and gives .page.active a bounded height to scroll in */
 .shell > main {
-  position: relative; /* anchors .last-known */
+  position: relative; /* the paused-run and lost-connection banners overlay its top; anchors .last-known */
   overflow: hidden;
   min-height: 0;
 }

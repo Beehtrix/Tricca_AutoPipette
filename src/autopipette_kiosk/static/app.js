@@ -1,7 +1,7 @@
 // Kiosk shell: owns the single `/ws/status` WebSocket connection, the
 // shared run-status state, the global header chrome (connection
-// indicator, Home button, compact status pill, paused-run banner), and the
-// tab switcher (issue #25).
+// indicator, Home button, compact status pill, notice line, paused-run
+// banner), and the tab switcher (issue #25).
 //
 // Page modules (run.js, tips.js) register themselves via `App.registerPage`
 // and read run-status updates via `App.onStatus` instead of
@@ -202,14 +202,65 @@ const App = (() => {
     }
   }
 
-  async function runControl(path) {
+  // A refusal goes to the notice line (issue #271).
+  async function runControl(path, sent) {
     const buttons = ['pauseResumeBtn', 'pauseCancelBtn'].map((id) => document.getElementById(id));
     buttons.forEach((b) => { b.disabled = true; });
+    notice('');
     try {
-      await fetch(path, { method: 'POST' });
+      const res = await fetch(path, { method: 'POST' });
+      if (res.ok) notice(sent);
+      else notice((await res.json()).detail || `HTTP ${res.status}`, { error: true });
+    } catch (e) {
+      notice(e.message, { error: true });
     } finally {
       buttons.forEach((b) => { b.disabled = false; });
     }
+  }
+
+  // ── notice line (issue #270) ─────────────────────────────────────────────
+  // The result of the last header or banner action, on every tab. A refusal
+  // stays in red until the next action or a tap; a success clears after
+  // 6 s. Empty text clears it.
+  let noticeTimer = null;
+
+  function notice(text, { error = false } = {}) {
+    const el = document.getElementById('noticeLine');
+    clearTimeout(noticeTimer);
+    el.textContent = text;
+    el.classList.toggle('error', error);
+    if (text && !error) noticeTimer = setTimeout(() => notice(''), 6000);
+  }
+
+  // ── in-page two-step confirm (issue #271) ────────────────────────────────
+  // The first tap swaps `button` for "<question> [yes] [no]"; [yes] runs
+  // `onYes`. Reverts after 5 s with no tap. Replaces the native confirm().
+  function confirmTap(button, { question, yes, no, onYes }) {
+    button.addEventListener('click', () => {
+      const group = document.createElement('span');
+      group.className = 'confirm-group';
+      const text = document.createElement('span');
+      text.className = 'confirm-question';
+      text.textContent = question;
+      const yesBtn = document.createElement('button');
+      yesBtn.className = 'confirm-yes';
+      yesBtn.textContent = yes;
+      const noBtn = document.createElement('button');
+      noBtn.className = 'confirm-no';
+      noBtn.textContent = no;
+      group.append(text, yesBtn, noBtn);
+
+      const revert = () => {
+        clearTimeout(timer);
+        group.remove();
+        button.hidden = false;
+      };
+      const timer = setTimeout(revert, 5000);
+      yesBtn.addEventListener('click', () => { revert(); onYes(); });
+      noBtn.addEventListener('click', revert);
+      button.hidden = true;
+      button.after(group);
+    });
   }
 
   // ── home button (global: relevant regardless of active tab) ────────────
@@ -223,27 +274,19 @@ const App = (() => {
   }
 
   async function home() {
-    const feedback = document.getElementById('homeFeedback');
     homing = true;
     renderHomeBtn();
-    feedback.classList.remove('error');
-    feedback.textContent = 'Homing…';
+    notice('Homing…');
     try {
       const res = await fetch('/home', { method: 'POST' });
       const data = await res.json();
-      if (!res.ok) {
-        feedback.classList.add('error');
-        feedback.textContent = data.detail || 'Homing failed';
-      } else {
-        feedback.textContent = data.message || 'Homing dispatched';
-      }
+      if (!res.ok) notice(data.detail || 'Homing failed', { error: true });
+      else notice(data.message || 'Homing dispatched');
     } catch (e) {
-      feedback.classList.add('error');
-      feedback.textContent = e.message;
+      notice(e.message, { error: true });
     } finally {
       homing = false;
       renderHomeBtn();
-      setTimeout(() => { feedback.textContent = ''; }, 6000);
     }
   }
 
@@ -290,13 +333,19 @@ const App = (() => {
   // ── init ─────────────────────────────────────────────────────────────
   function init() {
     document.getElementById('homeBtn').addEventListener('click', home);
-    document.getElementById('pauseResumeBtn').addEventListener('click', () => runControl('/run/resume'));
-    document.getElementById('pauseCancelBtn').addEventListener('click', () => runControl('/run/cancel'));
+    document.getElementById('noticeLine').addEventListener('click', () => notice(''));
+    document.getElementById('pauseResumeBtn').addEventListener('click', () => runControl('/run/resume', 'Resume sent'));
+    confirmTap(document.getElementById('pauseCancelBtn'), {
+      question: 'Cancel run?', yes: 'Yes, cancel', no: 'Keep running',
+      onYes: () => runControl('/run/cancel', 'Cancel sent'),
+    });
     initTabBar();
     connectWS();
   }
 
   document.addEventListener('DOMContentLoaded', init);
 
-  return { onStatus, getStatus, registerPage, switchTo, describeStatus, isRunActive };
+  return {
+    onStatus, getStatus, registerPage, switchTo, describeStatus, isRunActive, notice, confirmTap,
+  };
 })();
