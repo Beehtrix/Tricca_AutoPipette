@@ -185,11 +185,14 @@ class CalibrateRecordRequest(BaseModel):
 
 
 class MoveRequest(BaseModel):
-    """Request body for `POST /move` (absolute XYZ, mirrors `MoveArgs`)."""
+    """Request body for `POST /move` (absolute XYZ, mirrors `MoveArgs`).
 
-    x: float
-    y: float
-    z: float
+    An omitted axis stays where it is (issue #268).
+    """
+
+    x: float | None = None
+    y: float | None = None
+    z: float | None = None
 
 
 class MoveLocRequest(BaseModel):

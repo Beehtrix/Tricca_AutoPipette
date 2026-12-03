@@ -183,6 +183,8 @@ html.desktop-mode .coord-input {
 
 html.desktop-mode .move-loc-select { height: 36px; font-size: 13px; }
 
+html.desktop-mode .move-clear-btn { height: 40px; font-size: 13px; }
+
 html.desktop-mode .move-go-btn {
   height: 40px;
   font-size: 13px;

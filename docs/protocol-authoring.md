@@ -52,7 +52,9 @@ move_loc example_source
 - `init` sets the coordinate system and speed, then homes every motor —
   along with `home`, the only commands exempt from the homed-safety
   interlock, since they're what performs homing.
-- `move x y z` is an absolute move in millimetres.
+- `move x y z` is an absolute move in millimetres. `-` leaves an axis
+  where it is (`move 222 - -` moves only X); `move - - -` is an error and
+  aborts the run.
 - `move_loc <name>` moves to a named location instead of bare coordinates.
   For a plate, omitting `--row`/`--col` moves to its *next* well in
   traversal order (the same cursor `pipette`/`aspirate` advance) rather
