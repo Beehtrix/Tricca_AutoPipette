@@ -48,3 +48,24 @@ console.log('ok');
   assert.ok(run2([['PITC', 'bayslot', 'YES'], ['PITC_p1000', 'bayslot', '']]).errors.length > 0);
   console.log('ok twins');
 }
+
+// ---- measured large-pipette positions
+{
+  const drw = [['drawer', 'stop_name', 'position_mm', 'is_pipetting_stop', 'p1000_position_mm'],
+    ['plate1', 'in', 326, 'yes', 390], ['plate1', 'col_a', 340, 'yes', ''],
+    ['plate4', 'in', 407, 'yes', 378]];
+  const slt = [['slot', 'x', 'y', 'z', 'drawer', 'stop', 'plate_file'],
+    ['l_in', 100, 20, 0, 'plate1', 'in', 'v4.json'], ['l_col', 100, 20, 0, 'plate1', 'col_a', 'v4.json'],
+    ['r_in', 250, 20, 0, 'plate4', 'in', 'v4.json']];
+  const r = m.buildLocations_('t', [['name', 'slot', 'p1000'], ['A', 'l_in', 'YES'], ['B', 'l_col', 'YES'], ['C', 'r_in', 'YES']], drw, pt, slt);
+  assert.deepStrictEqual(r.errors, []);
+  const o = JSON.parse(r.json);
+  const byName = Object.fromEntries(o.plates.map(x => [x.name, x]));
+  assert.strictEqual(o.drawers.plate1.stops.in_p1000, 390);       // measured
+  assert.strictEqual(o.drawers.plate1.stops.col_a_p1000, 404);    // 340 + (390 - 326)
+  assert.strictEqual(o.drawers.plate4.stops.in_p1000, 378);
+  assert.strictEqual(byName.A_p1000.x, 36);                       // 100 - 64 (left: +p moves hole -x)
+  assert.strictEqual(byName.C_p1000.x, 221);                      // 250 + (-29) (right)
+  assert.ok(!('p1000' in o.drawers.plate1));
+  console.log('ok measured');
+}

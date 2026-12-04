@@ -32,8 +32,9 @@
  * so the large (P1000) pipette uses its own drawer stops. A stage row with
  * p1000 = YES also gets a twin entry named <name>_p1000, linked to the stop
  * <stop>_p1000. The twin's x is shifted by -P1000_NOZZLE_SHIFT_MM and the twin
- * stop sits P1000_NOZZLE_SHIFT_MM along the drawer (toward the robot's left
- * on the left drawers, opposite on the right: see P1000_STOP_SIGN), so tapd's deck_offset for
+ * stop sits along the drawer by the measured difference between the large and
+ * small pipette's "in" positions (drawers tab, p1000_position_mm column), or by
+ * the nozzle spacing when none is measured, so tapd's deck_offset for
  * the P1000 lands the large nozzle back at the same gantry x. Only the stops a
  * twin uses are added to the file's drawers block.
  *
@@ -68,6 +69,13 @@ const CONFIG = {
   // side (drawers extend toward -x), -1 on the right (they extend toward +x), so
   // the hole shifts the same way in x for both. PLACEHOLDER: confirm on Nick.
   P1000_STOP_SIGN: { plate1: 1, plate2: 1, plate3: 1, plate4: -1, plate5: -1, plate6: -1 },
+  // How far the hole moves in x per mm of drawer position: left drawers extend
+  // toward -x (so +p moves the hole -x), right drawers toward +x.
+  DRAWER_X_PER_MM: { plate1: -1, plate2: -1, plate3: -1, plate4: 1, plate5: 1, plate6: 1 },
+  // Optional drawers-tab column: the large pipette's measured position for that
+  // stop. Stops without one are the small pipette's position plus the drawer's
+  // measured in -> in_p1000 difference (or the nozzle spacing if 'in' has none).
+  P1000_POSITION_COL: 'p1000_position_mm',
   // Tip sits this far below the liquid surface at the start of a draw.
   DEFAULT_IMMERSION_MM: 2,
   // Tip stops this far above the inside bottom of the tube.
@@ -355,14 +363,26 @@ function buildLocations_(tabName, values, drawerValues, plateTypeValues, slotVal
         const d = drawerTable.drawers[entry.drawer];
         const twinStop = entry.stop + CONFIG.P1000_SUFFIX;
         if (d && entry.stop in d.stops) {
+          const sign = CONFIG.P1000_STOP_SIGN[entry.drawer] === undefined ? 1 : CONFIG.P1000_STOP_SIGN[entry.drawer];
+          const measured = d.p1000 || {};
+          let deltaP;
+          if (measured[entry.stop] !== undefined) {
+            deltaP = measured[entry.stop] - d.stops[entry.stop];
+          } else if (measured.in !== undefined && d.stops.in !== undefined) {
+            deltaP = measured.in - d.stops.in;
+          } else {
+            deltaP = sign * CONFIG.P1000_NOZZLE_SHIFT_MM;
+          }
           if (!(twinStop in d.stops)) {
-            const sign = CONFIG.P1000_STOP_SIGN[entry.drawer] === undefined ? 1 : CONFIG.P1000_STOP_SIGN[entry.drawer];
-            d.stops[twinStop] = Math.round((d.stops[entry.stop] + sign * CONFIG.P1000_NOZZLE_SHIFT_MM) * 10) / 10;
+            d.stops[twinStop] = measured[entry.stop] !== undefined
+              ? measured[entry.stop]
+              : Math.round((d.stops[entry.stop] + deltaP) * 10) / 10;
             if (d.pipetting.indexOf(twinStop) === -1) d.pipetting.push(twinStop);
           }
+          const dxPerMm = CONFIG.DRAWER_X_PER_MM[entry.drawer] === undefined ? -sign : CONFIG.DRAWER_X_PER_MM[entry.drawer];
           const twin = Object.assign({}, entry);
           twin.name = twinName;
-          twin.x = Math.round((entry.x - CONFIG.P1000_NOZZLE_SHIFT_MM) * 10) / 10;
+          twin.x = Math.round((entry.x + dxPerMm * deltaP) * 10) / 10;
           twin.stop = twinStop;
           if (twin.x < 0) errors.push(`${where}: p1000 twin x would be ${twin.x}, below 0.`);
           seen[twinName] = rowNum;
@@ -375,7 +395,9 @@ function buildLocations_(tabName, values, drawerValues, plateTypeValues, slotVal
   // Only the drawers this tab uses, in plate1..plate6 order.
   const drawers = {};
   usedDrawers.slice().sort().forEach(name => {
-    if (drawerTable.drawers[name]) drawers[name] = drawerTable.drawers[name];
+    if (drawerTable.drawers[name]) {
+      drawers[name] = { stops: drawerTable.drawers[name].stops, pipetting: drawerTable.drawers[name].pipetting };
+    }
   });
 
   const out = {
@@ -611,6 +633,7 @@ function parseDrawerValues_(values) {
     if (col[k] === -1) errors.push(`missing the "${CONFIG.DRAWER_COLS[k]}" column.`);
   });
   if (errors.length) return { drawers, errors };
+  col.p1000 = headers.indexOf(CONFIG.P1000_POSITION_COL);
 
   for (let r = 1; r < values.length; r++) {
     const row = values[r];
@@ -634,6 +657,18 @@ function parseDrawerValues_(values) {
       continue;
     }
     drawers[drawer].stops[stop] = mm;
+    if (col.p1000 !== -1) {
+      const rawP = row[col.p1000];
+      if (rawP !== '' && rawP !== null && rawP !== undefined) {
+        const pm = typeof rawP === 'number' ? rawP : Number(String(rawP).trim());
+        if (!isFinite(pm)) {
+          errors.push(`${where}: ${CONFIG.P1000_POSITION_COL} for ${drawer} ${stop} must be a number.`);
+        } else {
+          if (!drawers[drawer].p1000) drawers[drawer].p1000 = {};
+          drawers[drawer].p1000[stop] = pm;
+        }
+      }
+    }
     const flag = cell_(row, col.pipetting).toLowerCase();
     if (flag === 'yes' || flag === 'y' || flag === 'true') drawers[drawer].pipetting.push(stop);
   }
