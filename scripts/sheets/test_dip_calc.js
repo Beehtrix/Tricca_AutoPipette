@@ -19,3 +19,26 @@ assert.ok(run([['C', 's1', 100000, '', '', '']]).errors[0].includes('more than')
 assert.ok(run([['D', 's2', 500, '', '', '']]).errors[0].includes('rim_z'));
 assert.ok(run([['E', 's1', 500, 3, '', '']]).errors[0].includes('must be blank'));
 console.log('ok');
+
+// ---- p1000 twins
+{
+  const drw = [['drawer', 'stop_name', 'position_mm', 'is_pipetting_stop'],
+    ['plate1', 'in', 50, 'yes'], ['plate1', 'col_a', 90, 'yes'], ['plate1', 'cover', 300, 'no']];
+  const slt = [['slot', 'x', 'y', 'z', 'drawer', 'stop', 'plate_file'],
+    ['bayslot', 100, 20, 0, 'plate1', 'col_a', 'v4.json'], ['front', 60, 50, 0, '', '', '']];
+  const run2 = rows => m.buildLocations_('t', [['name', 'slot', 'p1000']].concat(rows), drw, pt, slt);
+  const r2 = run2([['PITC', 'bayslot', 'YES'], ['TIPS', 'front', '']]);
+  assert.deepStrictEqual(r2.errors, []);
+  const o = JSON.parse(r2.json);
+  const names = o.plates.map(x => x.name);
+  assert.deepStrictEqual(names, ['PITC', 'PITC_p1000', 'TIPS']);
+  const tw = o.plates[1];
+  assert.strictEqual(tw.x, 63.3);               // 100 - 36.7
+  assert.strictEqual(tw.stop, 'col_a_p1000');
+  assert.strictEqual(o.drawers.plate1.stops.col_a_p1000, 126.7); // 90 + 36.7
+  assert.ok(o.drawers.plate1.pipetting.includes('col_a_p1000'));
+  assert.ok(!('p1000' in o.plates[0]));
+  assert.ok(run2([['TIPS', 'front', 'YES']]).errors[0].includes('needs a drawer'));
+  assert.ok(run2([['PITC', 'bayslot', 'YES'], ['PITC_p1000', 'bayslot', '']]).errors.length > 0);
+  console.log('ok twins');
+}

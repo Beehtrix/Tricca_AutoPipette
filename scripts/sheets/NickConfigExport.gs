@@ -27,6 +27,15 @@
  * draw too (for vials whose starting volume isn't known, like the manu vials).
  * Rows without start_ul keep whatever dip_top / dip_btm they have typed.
  *
+ * Two pipettes, two stops. The small and large nozzles sit one nozzle spacing
+ * apart along the drawer axis and the gantry can't reach every spot with both,
+ * so the large (P1000) pipette uses its own drawer stops. A stage row with
+ * p1000 = YES also gets a twin entry named <name>_p1000, linked to the stop
+ * <stop>_p1000. The twin's x is shifted by -P1000_NOZZLE_SHIFT_MM and the twin
+ * stop sits +P1000_NOZZLE_SHIFT_MM along the drawer, so tapd's deck_offset for
+ * the P1000 lands the large nozzle back at the same gantry x. Only the stops a
+ * twin uses are added to the file's drawers block.
+ *
  * Install: Extensions > Apps Script, paste this file in, save, reload the
  * sheet. A "Nick Config" menu appears.
  */
@@ -48,13 +57,18 @@ const CONFIG = {
   // Columns kept in the sheet for people but left out of the JSON.
   IGNORED_COLUMNS: ['notes'],
   // Inputs to the dip calculation: read from the sheet, never written to the JSON.
-  CALC_FIELDS: ['start_ul', 'rim_z', 'immersion_mm', 'clearance_mm'],
+  CALC_FIELDS: ['start_ul', 'rim_z', 'immersion_mm', 'clearance_mm', 'p1000'],
+  // Nozzle spacing along the drawer axis (mm), from the Nick toolhead model.
+  // PLACEHOLDER: the sign and the exact value are calibrated on Nick. Tyson's
+  // P1000 deck_offset x is 36.7.
+  P1000_NOZZLE_SHIFT_MM: 36.7,
+  P1000_SUFFIX: '_p1000',
   // Tip sits this far below the liquid surface at the start of a draw.
   DEFAULT_IMMERSION_MM: 2,
   // Tip stops this far above the inside bottom of the tube.
   DEFAULT_CLEARANCE_MM: 1,
   // Everything else is written as a number.
-  STRING_FIELDS: ['name', 'slot', 'type', 'plate_file', 'dip_func', 'drawer', 'stop'],
+  STRING_FIELDS: ['name', 'slot', 'type', 'plate_file', 'dip_func', 'drawer', 'stop', 'p1000'],
   INTEGER_FIELDS: ['num_row', 'num_col'],
   // dip_func values tapd accepts (lowercase; Tyson-era "FStube" is fixed up).
   DIP_FUNCS: ['simple', 'cylinder', 'fstube'],
@@ -321,8 +335,35 @@ function buildLocations_(tabName, values, drawerValues, plateTypeValues, slotVal
       if (usedDrawers.indexOf(entry.drawer) === -1) usedDrawers.push(entry.drawer);
     }
 
+    const wantsTwin = ['yes', 'y', 'true'].indexOf(String(entry.p1000 || '').toLowerCase()) !== -1;
     CONFIG.CALC_FIELDS.forEach(k => { delete entry[k]; });
     plates.push(orderKeys_(entry));
+
+    if (wantsTwin) {
+      const twinName = name + CONFIG.P1000_SUFFIX;
+      if (!hasDrawer || !hasStop) {
+        errors.push(`${where}: p1000 twin needs a drawer and stop (static slots don't need one).`);
+      } else if (seen[twinName]) {
+        errors.push(`${where}: its p1000 twin ${twinName} is also a row of its own (row ${seen[twinName]}). ` +
+          `Delete that row or clear p1000.`);
+      } else {
+        const d = drawerTable.drawers[entry.drawer];
+        const twinStop = entry.stop + CONFIG.P1000_SUFFIX;
+        if (d && entry.stop in d.stops) {
+          if (!(twinStop in d.stops)) {
+            d.stops[twinStop] = Math.round((d.stops[entry.stop] + CONFIG.P1000_NOZZLE_SHIFT_MM) * 10) / 10;
+            if (d.pipetting.indexOf(twinStop) === -1) d.pipetting.push(twinStop);
+          }
+          const twin = Object.assign({}, entry);
+          twin.name = twinName;
+          twin.x = Math.round((entry.x - CONFIG.P1000_NOZZLE_SHIFT_MM) * 10) / 10;
+          twin.stop = twinStop;
+          if (twin.x < 0) errors.push(`${where}: p1000 twin x would be ${twin.x}, below 0.`);
+          seen[twinName] = rowNum;
+          plates.push(orderKeys_(twin));
+        }
+      }
+    }
   }
 
   // Only the drawers this tab uses, in plate1..plate6 order.
