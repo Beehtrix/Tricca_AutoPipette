@@ -30,9 +30,10 @@ const PipettePill = (() => {
   function open() {
     options.replaceChildren(...pipette.files.map(file => {
       const btn = document.createElement('button');
-      btn.className = 'pipette-option';
+      btn.className = 'btn btn-secondary pipette-option';
       btn.classList.toggle('active', file === pipette.file);
       btn.textContent = stem(file);
+      if (file === pipette.file) btn.append(App.icon('check'));
       btn.addEventListener('click', () => load(file));
       return btn;
     }));

@@ -1,7 +1,8 @@
-"""Real-browser coverage of `layout.js`: the header's touch/desktop switch.
+"""Real-browser coverage of `layout.js`: the touch/desktop switch.
 
 The kiosk defaults to the 5" touch layout; the switch adds `desktop-mode`
 to `<html>` (which `style-desktop.css` keys on) and remembers the choice.
+It sits in Settings → Display (issue #293).
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ def test_touch_is_the_default_and_the_switch_is_remembered(
     html = page.locator("html")
     expect(html).not_to_have_class(DESKTOP)
 
+    page.click('.tab-btn[data-page="settings"]')
     page.click("#layoutToggleBtn")
     expect(html).to_have_class(DESKTOP)
     expect(page.locator("#layoutToggleLabel")).to_have_text("Touch")

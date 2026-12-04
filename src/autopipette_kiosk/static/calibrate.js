@@ -63,7 +63,7 @@
     $('calStepTitle').textContent = title;
     $('calStepTitle').dataset.step = step;
     $('calTarget').textContent =
-      `${session.config_category}/${session.config_file} · ${session.source} → ${session.dest}`;
+      `${session.config_category}/${session.config_file} · ${session.source} to ${session.dest}`;
 
     const rows = session.targets_ul.map((t, i) => {
       const p = session.points[i] || {};

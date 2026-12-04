@@ -8,8 +8,8 @@ collection never picks it up, so it never runs by accident. Name the file:
     pytest tests/kiosk/browser/capture_screenshot.py \
         --capture-page=tips --capture-out=/tmp/tips.png
 
-    # every state: 800x480 at 1x and 2x, the full scrolled page, the desktop
-    # layout, and a measured report (report.md, report.json)
+    # every state: 800x480 at 1x and 2x, the full scrolled page, the dark
+    # theme, the desktop layout, and a measured report (report.md, report.json)
     pytest tests/kiosk/browser/capture_screenshot.py --capture-all=/tmp/gallery
 
     # keep the fake-backed kiosk up in one state, to drive by hand
@@ -53,8 +53,9 @@ from tricca_autopipette.daemon.service import RunStatus
 KIOSK: ViewportSize = {"width": 800, "height": 480}  # the 5" panel
 DESKTOP: ViewportSize = {"width": 1440, "height": 900}
 
-# Reported, never asserted. The 5" panel has about 187 px per inch.
-LIMITS = {"target": 48, "text": 14}
+# Reported, never asserted. The 5" panel has about 187 px per inch; 52 px
+# is the agreed 7 mm floor for a control (issue #266).
+LIMITS = {"target": 52, "text": 14}
 
 MEASURE = (Path(__file__).parent / "kiosk_measure.js").read_text()
 
@@ -548,7 +549,7 @@ def test_capture_all(
     if not target:
         pytest.skip("pass --capture-all=<dir> to run this")
     out = Path(str(target))
-    for folder in ("1x", "2x", "full", "desktop", "measured"):
+    for folder in ("1x", "2x", "full", "dark", "desktop", "measured"):
         (out / folder).mkdir(parents=True, exist_ok=True)
 
     context = browser.new_context(viewport=KIOSK, device_scale_factor=2)
@@ -559,6 +560,10 @@ def test_capture_all(
     measured = page.evaluate(MEASURE, LIMITS)
     (out / "measured" / f"{name}.json").write_text(json.dumps(measured, indent=1))
     _full_scroll(page, out / "full" / f"{name}.png")
+    page.evaluate("document.documentElement.classList.add('theme-dark')")
+    page.wait_for_timeout(300)  # let the buttons' colour transitions finish
+    page.screenshot(path=out / "dark" / f"{name}.png", scale="css")
+    page.evaluate("document.documentElement.classList.remove('theme-dark')")
     page.set_viewport_size(DESKTOP)
     page.evaluate("document.documentElement.classList.add('desktop-mode')")
     page.wait_for_timeout(100)

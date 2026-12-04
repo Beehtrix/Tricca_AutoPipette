@@ -152,7 +152,7 @@
     const selector = document.getElementById('plateSelector');
     selector.replaceChildren(...plates.map(p => {
       const btn = document.createElement('button');
-      btn.className = 'plate-sel-btn';
+      btn.className = 'btn btn-toggle plate-sel-btn';
       btn.classList.toggle('active', p.name === selectedPlate);
       btn.dataset.plate = p.name;
       btn.textContent = p.name;

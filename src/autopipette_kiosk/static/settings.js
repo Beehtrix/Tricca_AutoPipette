@@ -75,7 +75,7 @@
 
   function panel(title, id) {
     const el = document.createElement('div');
-    el.className = 'move-panel settings-panel';
+    el.className = 'card move-panel settings-panel';
     el.id = id;
     el.innerHTML = '<div class="panel-header"></div>';
     el.firstChild.textContent = title;
@@ -87,7 +87,7 @@
     const row = document.createElement('div');
     row.className = 'settings-picker';
     const select = document.createElement('select');
-    select.className = 'move-loc-select';
+    select.className = 'input';
     select.id = id;
     files.forEach(name => {
       const opt = document.createElement('option');
@@ -97,7 +97,7 @@
       select.appendChild(opt);
     });
     const btn = document.createElement('button');
-    btn.className = 'settings-btn';
+    btn.className = 'btn btn-primary';
     btn.textContent = label;
     const msg = document.createElement('div');
     msg.className = 'move-feedback';
@@ -171,7 +171,7 @@
       const msg = document.createElement('div');
       msg.className = 'move-feedback';
       const unload = document.createElement('button');
-      unload.className = 'settings-btn subtle';
+      unload.className = 'btn btn-secondary';
       unload.textContent = 'Unload';
       // The daemon refuses the active liquid anyway; don't offer it.
       if (liquid.active) unload.dataset.keepDisabled = '';
@@ -198,7 +198,7 @@
     input.type = 'number';
     input.inputMode = 'decimal';
     input.step = 'any';
-    input.className = 'coord-input';
+    input.className = 'input coord-input';
     input.value = field.value === null ? '' : field.value;
     const msg = document.createElement('div');
     msg.className = 'move-feedback';

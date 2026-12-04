@@ -43,8 +43,8 @@
     }
     if (folder) {
       const back = document.createElement('button');
-      back.className = 'protocol-folder';
-      back.textContent = '← Back';
+      back.className = 'btn btn-secondary protocol-folder';
+      back.append(App.icon('back'), 'Back');
       back.addEventListener('click', () => {
         folder = folder.split('/').slice(0, -1).join('/');
         renderList();
@@ -67,7 +67,7 @@
     });
     [...folders].sort().forEach(name => {
       const button = document.createElement('button');
-      button.className = 'protocol-folder';
+      button.className = 'btn btn-secondary protocol-folder';
       button.textContent = `${name} /`;
       button.addEventListener('click', () => {
         folder = prefix + name;
@@ -149,7 +149,7 @@
         const row = document.createElement('div');
         const short = t.needed > t.left;
         row.className = `protocol-info-tip-row ${short ? 'short' : 'ok'}`;
-        row.textContent = `${short ? '✗' : '✓'} ${box}: needs ${t.needed}, has ${t.left}`;
+        row.append(App.icon(short ? 'x' : 'check'), `${box}: needs ${t.needed}, has ${t.left}`);
         return row;
       }));
       // Errors and warnings only: info findings (a break line) aren't news.
@@ -315,14 +315,18 @@
     const msg   = document.getElementById('statusMsg');
 
     const s = data.status;
-    const { label, icon: iconChar } = App.describeStatus(s);
+    const { label, icon: iconName } = App.describeStatus(s);
     const active = App.isRunActive(s);
     const paused = active && !!data.paused;
     const ready = App.isKlippyReady(data);
 
+    const showIcon = name => {
+      icon.dataset.icon = name;
+      icon.replaceChildren(App.icon(name));
+    };
     icon.className  = `status-icon ${s}`;
     state.className = `status-state ${s}`;
-    icon.textContent  = iconChar;
+    showIcon(iconName);
     // Klipper down: the card says why, not Idle (issue #272).
     state.textContent = !ready ? 'Stopped' : paused ? 'Paused' : label;
     msg.textContent   = !ready
@@ -331,7 +335,7 @@
     if (!ready) {
       icon.className = 'status-icon error';
       state.className = 'status-state error';
-      icon.textContent = App.describeStatus('error').icon;
+      showIcon(App.describeStatus('error').icon);
     }
     icon.classList.toggle('spinning', active && !paused);
     renderProgress(data, active);
