@@ -34,9 +34,12 @@
  * <stop>_p1000. The twin's x is shifted by -P1000_NOZZLE_SHIFT_MM and the twin
  * stop sits along the drawer by the measured difference between the large and
  * small pipette's "in" positions (drawers tab, p1000_position_mm column), or by
- * the nozzle spacing when none is measured, so tapd's deck_offset for
- * the P1000 lands the large nozzle back at the same gantry x. Only the stops a
- * twin uses are added to the file's drawers block.
+ * the nozzle spacing when none is measured. The twin's x is the hole's gantry
+ * position at the large stop, and tapd's deck_offset adds the nozzle spacing
+ * on top, so the stops don't have to differ by exactly the nozzle spacing.
+ * An optional p1000_x_trim_mm per drawer (drawers tab) is added to every twin
+ * on that drawer, to absorb nozzle-spacing and drawer-scale error. Only the
+ * stops a twin uses are added to the file's drawers block.
  *
  * Install: Extensions > Apps Script, paste this file in, save, reload the
  * sheet. A "Nick Config" menu appears.
@@ -76,6 +79,11 @@ const CONFIG = {
   // stop. Stops without one are the small pipette's position plus the drawer's
   // measured in -> in_p1000 difference (or the nozzle spacing if 'in' has none).
   P1000_POSITION_COL: 'p1000_position_mm',
+  // Optional drawers-tab column: a per-drawer x correction (mm) added to every
+  // p1000 twin on that drawer. Measure it once per drawer: touch one well with
+  // the large pipette at its stop and enter how far x was off. It absorbs the
+  // nozzle-spacing and drawer-scale error, which are shared by the whole drawer.
+  P1000_TRIM_COL: 'p1000_x_trim_mm',
   // Tip sits this far below the liquid surface at the start of a draw.
   DEFAULT_IMMERSION_MM: 2,
   // Tip stops this far above the inside bottom of the tube.
@@ -382,7 +390,8 @@ function buildLocations_(tabName, values, drawerValues, plateTypeValues, slotVal
           const dxPerMm = CONFIG.DRAWER_X_PER_MM[entry.drawer] === undefined ? -sign : CONFIG.DRAWER_X_PER_MM[entry.drawer];
           const twin = Object.assign({}, entry);
           twin.name = twinName;
-          twin.x = Math.round((entry.x + dxPerMm * deltaP) * 10) / 10;
+          const trim = d.trim === undefined ? 0 : d.trim;
+          twin.x = Math.round((entry.x + dxPerMm * deltaP + trim) * 10) / 10;
           twin.stop = twinStop;
           if (twin.x < 0) errors.push(`${where}: p1000 twin x would be ${twin.x}, below 0.`);
           seen[twinName] = rowNum;
@@ -634,6 +643,7 @@ function parseDrawerValues_(values) {
   });
   if (errors.length) return { drawers, errors };
   col.p1000 = headers.indexOf(CONFIG.P1000_POSITION_COL);
+  col.trim = headers.indexOf(CONFIG.P1000_TRIM_COL);
 
   for (let r = 1; r < values.length; r++) {
     const row = values[r];
@@ -666,6 +676,20 @@ function parseDrawerValues_(values) {
         } else {
           if (!drawers[drawer].p1000) drawers[drawer].p1000 = {};
           drawers[drawer].p1000[stop] = pm;
+        }
+      }
+    }
+    if (col.trim !== -1) {
+      const rawT = row[col.trim];
+      if (rawT !== '' && rawT !== null && rawT !== undefined) {
+        const tm = typeof rawT === 'number' ? rawT : Number(String(rawT).trim());
+        if (!isFinite(tm)) {
+          errors.push(`${where}: ${CONFIG.P1000_TRIM_COL} for ${drawer} must be a number.`);
+        } else if (drawers[drawer].trim !== undefined && drawers[drawer].trim !== tm) {
+          errors.push(`${where}: ${CONFIG.P1000_TRIM_COL} for ${drawer} is ${tm} but an earlier row says ` +
+            `${drawers[drawer].trim}. A drawer has one trim; leave the other rows blank.`);
+        } else {
+          drawers[drawer].trim = tm;
         }
       }
     }

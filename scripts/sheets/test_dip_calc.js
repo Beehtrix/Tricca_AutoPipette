@@ -69,3 +69,33 @@ console.log('ok');
   assert.ok(!('p1000' in o.drawers.plate1));
   console.log('ok measured');
 }
+
+// ---- per-drawer p1000 x trim
+{
+  const drw = [['drawer', 'stop_name', 'position_mm', 'is_pipetting_stop', 'p1000_position_mm', 'p1000_x_trim_mm'],
+    ['plate1', 'in', 326, 'yes', 390, 1.5], ['plate1', 'col_a', 340, 'yes', '', ''],
+    ['plate4', 'in', 407, 'yes', 378, -2], ['plate2', 'in', 300, 'yes', 364, '']];
+  const slt = [['slot', 'x', 'y', 'z', 'drawer', 'stop', 'plate_file'],
+    ['l_in', 100, 20, 0, 'plate1', 'in', 'v4.json'], ['l_col', 100, 20, 0, 'plate1', 'col_a', 'v4.json'],
+    ['r_in', 250, 20, 0, 'plate4', 'in', 'v4.json'], ['m_in', 100, 20, 0, 'plate2', 'in', 'v4.json']];
+  const r = m.buildLocations_('t', [['name', 'slot', 'p1000'], ['A', 'l_in', 'YES'], ['B', 'l_col', 'YES'], ['C', 'r_in', 'YES'], ['D', 'm_in', 'YES']], drw, pt, slt);
+  assert.deepStrictEqual(r.errors, []);
+  const o = JSON.parse(r.json);
+  const byName = Object.fromEntries(o.plates.map(x => [x.name, x]));
+  assert.strictEqual(byName.A_p1000.x, 37.5);   // 100 - 64 + 1.5
+  assert.strictEqual(byName.B_p1000.x, 37.5);   // same drawer, same trim
+  assert.strictEqual(byName.C_p1000.x, 219);    // 250 - 29 - 2
+  assert.strictEqual(byName.D_p1000.x, 36);     // no trim given: 100 - 64
+  assert.ok(!JSON.stringify(o.drawers).includes('trim'));
+  // two different trims for one drawer is an error
+  const bad = [['drawer', 'stop_name', 'position_mm', 'is_pipetting_stop', 'p1000_position_mm', 'p1000_x_trim_mm'],
+    ['plate1', 'in', 326, 'yes', 390, 1.5], ['plate1', 'col_a', 340, 'yes', '', 2]];
+  const rb = m.buildLocations_('t', [['name', 'slot', 'p1000'], ['A', 'l_in', 'YES']], bad, pt, slt);
+  assert.ok(rb.errors.some(e => /trim/.test(e)), rb.errors.join('|'));
+  // a non-number trim is an error
+  const bad2 = [['drawer', 'stop_name', 'position_mm', 'is_pipetting_stop', 'p1000_position_mm', 'p1000_x_trim_mm'],
+    ['plate1', 'in', 326, 'yes', 390, 'abc']];
+  const rb2 = m.buildLocations_('t', [['name', 'slot', 'p1000'], ['A', 'l_in', 'YES']], bad2, pt, slt);
+  assert.ok(rb2.errors.some(e => /trim/.test(e)), rb2.errors.join('|'));
+  console.log('ok trim');
+}
