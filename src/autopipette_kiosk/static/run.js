@@ -375,7 +375,9 @@
   });
 
   App.onStatus(renderStatusCard);
-  App.registerPage('protocols', {});
+  // Refetch on every visit, so a file added since the page loaded shows up
+  // (issue #314).
+  App.registerPage('protocols', { onShow: loadProtocols });
   App.registerPage('run', { onShow: showCamera, onHide: hideCamera });
 
   loadProtocols();

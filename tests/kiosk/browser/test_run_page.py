@@ -46,6 +46,21 @@ def test_empty_protocol_list_shows_a_placeholder(
     expect(page.locator("#protocolList")).to_contain_text("No .pipette files found")
 
 
+def test_a_file_added_while_open_appears_when_the_tab_is_shown_again(
+    page: Page, live_kiosk_server: LiveKioskServer, protocols_dir: Path
+) -> None:
+    # Issue #314: the list used to load once, at page load.
+    (protocols_dir / "a.pipette").write_text('gcode_print "hi"\n')
+    _open_protocols(page, live_kiosk_server)
+    expect(page.locator(".protocol-item")).to_have_count(1)
+
+    (protocols_dir / "b.pipette").write_text('gcode_print "hi"\n')
+    page.click('.tab-btn[data-page="run"]')
+    page.click('.tab-btn[data-page="protocols"]')
+
+    expect(page.locator(".protocol-item")).to_have_count(2)
+
+
 def test_a_reload_lands_on_the_run_page(
     page: Page, live_kiosk_server: LiveKioskServer
 ) -> None:
