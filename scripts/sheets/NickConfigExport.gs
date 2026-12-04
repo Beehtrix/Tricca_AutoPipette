@@ -32,7 +32,8 @@
  * so the large (P1000) pipette uses its own drawer stops. A stage row with
  * p1000 = YES also gets a twin entry named <name>_p1000, linked to the stop
  * <stop>_p1000. The twin's x is shifted by -P1000_NOZZLE_SHIFT_MM and the twin
- * stop sits +P1000_NOZZLE_SHIFT_MM along the drawer, so tapd's deck_offset for
+ * stop sits P1000_NOZZLE_SHIFT_MM along the drawer (toward the robot's left
+ * on the left drawers, opposite on the right: see P1000_STOP_SIGN), so tapd's deck_offset for
  * the P1000 lands the large nozzle back at the same gantry x. Only the stops a
  * twin uses are added to the file's drawers block.
  *
@@ -63,6 +64,10 @@ const CONFIG = {
   // P1000 deck_offset x is 36.7.
   P1000_NOZZLE_SHIFT_MM: 36.7,
   P1000_SUFFIX: '_p1000',
+  // Which way the twin stop moves along the drawer, per drawer: +1 on the left
+  // side (drawers extend toward -x), -1 on the right (they extend toward +x), so
+  // the hole shifts the same way in x for both. PLACEHOLDER: confirm on Nick.
+  P1000_STOP_SIGN: { plate1: 1, plate2: 1, plate3: 1, plate4: -1, plate5: -1, plate6: -1 },
   // Tip sits this far below the liquid surface at the start of a draw.
   DEFAULT_IMMERSION_MM: 2,
   // Tip stops this far above the inside bottom of the tube.
@@ -351,7 +356,8 @@ function buildLocations_(tabName, values, drawerValues, plateTypeValues, slotVal
         const twinStop = entry.stop + CONFIG.P1000_SUFFIX;
         if (d && entry.stop in d.stops) {
           if (!(twinStop in d.stops)) {
-            d.stops[twinStop] = Math.round((d.stops[entry.stop] + CONFIG.P1000_NOZZLE_SHIFT_MM) * 10) / 10;
+            const sign = CONFIG.P1000_STOP_SIGN[entry.drawer] === undefined ? 1 : CONFIG.P1000_STOP_SIGN[entry.drawer];
+            d.stops[twinStop] = Math.round((d.stops[entry.stop] + sign * CONFIG.P1000_NOZZLE_SHIFT_MM) * 10) / 10;
             if (d.pipetting.indexOf(twinStop) === -1) d.pipetting.push(twinStop);
           }
           const twin = Object.assign({}, entry);

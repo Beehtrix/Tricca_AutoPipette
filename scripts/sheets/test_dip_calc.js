@@ -38,6 +38,12 @@ console.log('ok');
   assert.strictEqual(o.drawers.plate1.stops.col_a_p1000, 126.7); // 90 + 36.7
   assert.ok(o.drawers.plate1.pipetting.includes('col_a_p1000'));
   assert.ok(!('p1000' in o.plates[0]));
+  // right-side drawer: twin stop moves the other way
+  const drw4 = [['drawer', 'stop_name', 'position_mm', 'is_pipetting_stop'], ['plate4', 'in', 100, 'yes']];
+  const slt4 = [['slot', 'x', 'y', 'z', 'drawer', 'stop', 'plate_file'], ['b4', 250, 20, 0, 'plate4', 'in', 'v4.json']];
+  const r4 = m.buildLocations_('t', [['name', 'slot', 'p1000'], ['X', 'b4', 'YES']], drw4, pt, slt4);
+  assert.deepStrictEqual(r4.errors, []);
+  assert.strictEqual(JSON.parse(r4.json).drawers.plate4.stops.in_p1000, 63.3);
   assert.ok(run2([['TIPS', 'front', 'YES']]).errors[0].includes('needs a drawer'));
   assert.ok(run2([['PITC', 'bayslot', 'YES'], ['PITC_p1000', 'bayslot', '']]).errors.length > 0);
   console.log('ok twins');
