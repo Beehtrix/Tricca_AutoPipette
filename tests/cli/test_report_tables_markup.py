@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 import re
+from typing import Any
 
 from rich.console import Console
 from rich.table import Table
@@ -78,7 +79,7 @@ def test_system_table_with_plates_renders_without_markup() -> None:
 
 
 def test_drawer_status_yes_no_render_without_markup() -> None:
-    rows = [
+    rows: list[dict[str, Any]] = [
         {
             "name": "plate1",
             "letter": "U",
@@ -86,6 +87,8 @@ def test_drawer_status_yes_no_render_without_markup() -> None:
             "position": None,
             "stop": None,
             "tip_safe": False,
+            "opens": None,
+            "stops": {},
         },
         {
             "name": "plate4",
@@ -94,6 +97,8 @@ def test_drawer_status_yes_no_render_without_markup() -> None:
             "position": 0.0,
             "stop": "out",
             "tip_safe": True,
+            "opens": "right",
+            "stops": {"load": 0.0, "pipette": 407.0},
         },
     ]
     text = _render_like_cmd2(build_drawer_status_table(rows))
@@ -101,3 +106,23 @@ def test_drawer_status_yes_no_render_without_markup() -> None:
     assert not _MARKUP.search(text)
     assert "yes" in text
     assert "no" in text
+
+
+def test_drawer_status_shows_the_opening_side_and_stops() -> None:
+    rows = [
+        {
+            "name": "plate4",
+            "letter": "A",
+            "homed": True,
+            "position": 0.0,
+            "stop": "load",
+            "tip_safe": True,
+            "opens": "right",
+            "stops": {"load": 0.0, "pipette": 407.0},
+        },
+    ]
+    text = _render_like_cmd2(build_drawer_status_table(rows))
+
+    assert "Opens" in text
+    assert "right" in text
+    assert "pipette 407" in text

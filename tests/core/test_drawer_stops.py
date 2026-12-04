@@ -111,6 +111,28 @@ class TestParse:
         with pytest.raises(ValueError, match=message):
             manager_with({"drawers": drawers})
 
+    @pytest.mark.parametrize("side", ["left", "right"])
+    def test_opens_names_the_side_the_drawer_opens_toward(self, side: str) -> None:
+        data = drawer_file()
+        data["drawers"]["plate2"]["opens"] = side
+
+        assert manager_with(data).drawers["plate2"].opens == side
+
+    @pytest.mark.parametrize("opens", [None, "up", 3])
+    def test_missing_or_bad_opens_warns_but_loads(
+        self, opens: Any, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        data = drawer_file()
+        if opens is not None:
+            data["drawers"]["plate2"]["opens"] = opens
+
+        with caplog.at_level(logging.WARNING):
+            manager = manager_with(data)
+
+        assert manager.drawers["plate2"].opens is None
+        assert "plate2" in caplog.text
+        assert "opens" in caplog.text
+
     def test_link_needs_both_drawer_and_stop(self) -> None:
         data = drawer_file()
         del data["plates"][0]["stop"]

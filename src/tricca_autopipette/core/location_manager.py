@@ -14,7 +14,7 @@ import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 from tricca_autopipette.core.config_writer import write_json_atomic
 from tricca_autopipette.core.coordinate import Coordinate
@@ -67,12 +67,15 @@ class Drawer:
     Attributes:
         stops: Stop name to position (mm).
         pipetting: The stops at which the tip may descend into the drawer.
+        opens: The side it opens toward as seen on the Deck map, ``left``
+            (X+) or ``right``; None if the file doesn't say (issue #308).
         source: The file (or inline source) that defined it.
         raw: Its file entry as written, for `LocationManager.save_to_json`.
     """
 
     stops: dict[str, float]
     pipetting: tuple[str, ...]
+    opens: Literal["left", "right"] | None = None
     source: str = field(default="<inline>", compare=False)
     raw: dict[str, Any] = field(default_factory=dict[str, Any], compare=False)
 
@@ -1205,6 +1208,9 @@ class LocationManager:
         Returns:
             Drawer name to `Drawer`, in file order.
 
+        A missing or unknown ``opens`` only logs a WARNING, so a file
+        written before issue #308 still loads.
+
         Raises:
             ValueError: If the block, a drawer, a stop position or the
                 ``pipetting`` list is malformed, or ``pipetting`` names a
@@ -1240,9 +1246,19 @@ class LocationManager:
                     raise ValueError(
                         f"{where}: pipetting stop {stop!r} is not one of its stops"
                     )
+            opens: Any = cast("dict[str, Any]", entry).get("opens")
+            if opens not in {"left", "right"}:
+                logger.warning(
+                    "%s: 'opens' should be 'left' or 'right', not %r; "
+                    "the kiosk can't tell which way it opens",
+                    where,
+                    opens,
+                )
+                opens = None
             parsed[name] = Drawer(
                 stops=stops,
                 pipetting=tuple(cast("list[str]", pipetting)),
+                opens=opens,
                 source=source,
                 raw=copy.deepcopy(cast("dict[str, Any]", entry)),
             )

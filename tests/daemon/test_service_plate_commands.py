@@ -44,6 +44,7 @@ DECK: dict[str, Any] = {
         "plate2": {
             "stops": {"work_a": 0, "work_b": 120, "cover": 300, "load": 350},
             "pipetting": ["work_a", "work_b"],
+            "opens": "right",
         },
     },
     "plates": [
@@ -439,6 +440,8 @@ class TestPlatesStatus:
                     "position": 200.0,
                     "stop": None,
                     "tip_safe": False,
+                    "opens": None,
+                    "stops": {},
                 },
                 {
                     "name": "plate2",
@@ -447,6 +450,13 @@ class TestPlatesStatus:
                     "position": 120.05,
                     "stop": "work_b",
                     "tip_safe": True,
+                    "opens": "right",
+                    "stops": {
+                        "work_a": 0.0,
+                        "work_b": 120.0,
+                        "cover": 300.0,
+                        "load": 350.0,
+                    },
                 },
             ]
         }

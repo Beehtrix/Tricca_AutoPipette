@@ -194,6 +194,8 @@ def build_drawer_status_table(plates: list[dict[str, Any]]) -> Table:
     table.add_column("Position", justify="right")
     table.add_column("Stop")
     table.add_column("Tip-safe", justify="center")
+    table.add_column("Opens")
+    table.add_column("Stops")
 
     def yes_no(value: bool) -> Text:
         return Text("yes", style="green") if value else Text("no", style="red")
@@ -206,6 +208,8 @@ def build_drawer_status_table(plates: list[dict[str, Any]]) -> Table:
             "—" if position is None else f"{position:g} mm",
             row["stop"] or "—",
             yes_no(row["tip_safe"]),
+            row["opens"] or "—",
+            ", ".join(f"{name} {mm:g}" for name, mm in row["stops"].items()) or "—",
         )
     return table
 
