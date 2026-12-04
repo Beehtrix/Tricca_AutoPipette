@@ -162,7 +162,32 @@ class TestSyringeHomingTravel:
             "MANUAL_STEPPER STEPPER=pipette_stepper MOVE=-75.0 "
             "SPEED=50.0 ACCEL=200.0 STOP_ON_ENDSTOP=inverted_home\n",
             "MANUAL_STEPPER STEPPER=pipette_stepper SET_POSITION=0\n",
+            # Pull back, re-approach slowly, and zero on the slow release.
+            "MANUAL_STEPPER STEPPER=pipette_stepper MOVE=-5.0 SPEED=50.0 ACCEL=200.0\n",
+            "MANUAL_STEPPER STEPPER=pipette_stepper MOVE=5.0 "
+            "SPEED=3.0 ACCEL=200.0 STOP_ON_ENDSTOP=home\n",
+            "MANUAL_STEPPER STEPPER=pipette_stepper SET_POSITION=0\n",
+            "MANUAL_STEPPER STEPPER=pipette_stepper MOVE=-10.0 "
+            "SPEED=3.0 ACCEL=200.0 STOP_ON_ENDSTOP=inverted_home\n",
+            "MANUAL_STEPPER STEPPER=pipette_stepper SET_POSITION=0\n",
         ]
+
+    def test_reapproach_uses_the_configured_backoff_and_slow_speed(
+        self, autopipette: AutoPipette
+    ) -> None:
+        syringe = autopipette.system_config.pipette.syringe
+        syringe.home_backoff_mm, syringe.speed_home_slow = 2.0, 1.5
+        autopipette._update_syringe_params()
+        autopipette.get_gcode()
+
+        autopipette.home_pipette_stepper()
+
+        reapproach = autopipette.get_gcode()[3:]
+        assert reapproach[0].startswith(
+            "MANUAL_STEPPER STEPPER=pipette_stepper MOVE=-2.0 "
+        )
+        assert "MOVE=2.0 SPEED=1.5 " in reapproach[1]
+        assert "MOVE=-4.0 SPEED=1.5 " in reapproach[3]
 
     def test_homing_uses_speed_home_when_set(self, autopipette: AutoPipette) -> None:
         autopipette.system_config.pipette.syringe.speed_home = 12.5

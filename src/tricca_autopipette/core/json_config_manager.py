@@ -1027,6 +1027,8 @@ class JsonConfigManager:
             ),
             # Homing and plunger accels (from syringe only, no liquid override)
             "speed_home": syringe.speed_home,
+            "home_backoff_mm": syringe.home_backoff_mm,
+            "speed_home_slow": syringe.speed_home_slow,
             "accel_home": syringe.accel_home,
             "accel_move": syringe.accel_move,
             # Motor configuration (from syringe only, no liquid override)
