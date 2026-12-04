@@ -454,11 +454,13 @@ class TestHighRiskBounds:
 
 
 #: The syringe motor bounds before issue #178, when every rig was assumed to
-#: have a 2 mm lead. A 2 mm rig must keep exactly these.
+#: have a 2 mm lead. A 2 mm rig must keep exactly these. (``speed_home_slow``
+#: came later, but is a motor speed written for a 2 mm lead too.)
 _PRE_178_MOTOR_BOUNDS = {
     (PipetteSyringeKinematics, "speed_aspirate"): (0.25, 50),
     (PipetteSyringeKinematics, "speed_dispense"): (0.25, 50),
     (PipetteSyringeKinematics, "speed_home"): (0.25, 50),
+    (PipetteSyringeKinematics, "speed_home_slow"): (0.25, 50),
     (PipetteSyringeKinematics, "accel_home"): (2.5, 200),
     (PipetteSyringeKinematics, "accel_move"): (2.5, 200),
     (LiquidProfile, "speed_aspirate"): (0.25, 50),

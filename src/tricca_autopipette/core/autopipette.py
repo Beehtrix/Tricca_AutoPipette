@@ -260,6 +260,8 @@ class AutoPipette:
             speed_aspirate=merged["speed_aspirate"],
             speed_dispense=merged["speed_dispense"],
             speed_home=merged["speed_home"],
+            home_backoff_mm=merged["home_backoff_mm"],
+            speed_home_slow=merged["speed_home_slow"],
             accel_home=merged["accel_home"],
             accel_move=merged["accel_move"],
             wait_aspirate_ms=merged["wait_aspirate_ms"],
@@ -804,6 +806,35 @@ class AutoPipette:
                 stepper,
                 move=opposite_distance,
                 speed=speed,
+                accel=accel,
+                stop_on_endstop="inverted_home",
+            )
+        )
+        self.gcode_buffers.add(gc.manual_stepper(stepper, set_position=0))
+
+        # Pull back, re-approach slowly and zero where the switch releases on
+        # the slow pass, like every other homing move (X/Y/Z, plates).
+        toward = FluidDisplacement.dispense * self.syringe.motor_orientation
+        backoff = self.syringe.home_backoff_mm * toward
+        slow = self.syringe.speed_home_slow
+        self.gcode_buffers.add(
+            gc.manual_stepper(stepper, move=-backoff, speed=speed, accel=accel)
+        )
+        self.gcode_buffers.add(
+            gc.manual_stepper(
+                stepper,
+                move=backoff,
+                speed=slow,
+                accel=accel,
+                stop_on_endstop="home",
+            )
+        )
+        self.gcode_buffers.add(gc.manual_stepper(stepper, set_position=0))
+        self.gcode_buffers.add(
+            gc.manual_stepper(
+                stepper,
+                move=-2 * backoff,
+                speed=slow,
                 accel=accel,
                 stop_on_endstop="inverted_home",
             )

@@ -93,6 +93,13 @@ class TestFullHomeEmissions:
             "MANUAL_STEPPER STEPPER=pipette_stepper MOVE=-120.0 "
             "SPEED=50.0 ACCEL=200.0 STOP_ON_ENDSTOP=inverted_home\n",
             "MANUAL_STEPPER STEPPER=pipette_stepper SET_POSITION=0\n",
+            "MANUAL_STEPPER STEPPER=pipette_stepper MOVE=-5.0 SPEED=50.0 ACCEL=200.0\n",
+            "MANUAL_STEPPER STEPPER=pipette_stepper MOVE=5.0 "
+            "SPEED=3.0 ACCEL=200.0 STOP_ON_ENDSTOP=home\n",
+            "MANUAL_STEPPER STEPPER=pipette_stepper SET_POSITION=0\n",
+            "MANUAL_STEPPER STEPPER=pipette_stepper MOVE=-10.0 "
+            "SPEED=3.0 ACCEL=200.0 STOP_ON_ENDSTOP=inverted_home\n",
+            "MANUAL_STEPPER STEPPER=pipette_stepper SET_POSITION=0\n",
         ]
 
 

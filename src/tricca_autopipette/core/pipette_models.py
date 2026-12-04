@@ -356,6 +356,10 @@ class PipetteSyringeKinematics(BaseModel):
         speed_home: Plunger homing speed in mm/s, or None to home at the
             active dispense speed.
         accel_home: Homing acceleration in mm/s².
+        home_backoff_mm: How far homing pulls the plunger back after the
+            first trigger, before re-approaching the endstop slowly, in mm.
+        speed_home_slow: Speed of that slow re-approach and of the final
+            release, in mm/s.
         accel_move: Movement acceleration in mm/s².
         wait_aspirate_ms: Wait after aspiration in milliseconds.
         wait_dispense_ms: Wait after dispense in milliseconds.
@@ -460,6 +464,18 @@ class PipetteSyringeKinematics(BaseModel):
         default=None,
         gt=0,
         description="Plunger homing speed in mm/s; None homes at dispense speed",
+    )
+
+    home_backoff_mm: float = Field(
+        default=5.0,
+        gt=0,
+        description="Pull-back after the first endstop trigger, in mm",
+    )
+
+    speed_home_slow: float = Field(
+        default=3.0,
+        gt=0,
+        description="Slow re-approach and release speed when homing, in mm/s",
     )
 
     # Acceleration (mm/s²)
