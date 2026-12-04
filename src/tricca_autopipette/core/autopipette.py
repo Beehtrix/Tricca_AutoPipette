@@ -853,6 +853,49 @@ class AutoPipette:
         off = self.pipette_model.deck_offset
         return coor.generate_offset(dx=off.x, dy=off.y)
 
+    def resolve_location(self, name: str) -> str:
+        """The location the active pipette uses for ``name``.
+
+        With ``PipetteModel.location_suffix`` set, ``name`` + the suffix when
+        that location exists (``plate2`` -> ``plate2_p1000``), else ``name``.
+        The twin carries its own coordinates and drawer stop.
+
+        Args:
+            name: Location name as a protocol wrote it.
+
+        Returns:
+            The name to look up.
+        """
+        suffix = self.pipette_model.location_suffix
+        if not suffix or name.endswith(suffix):
+            return name
+        twin = name + suffix
+        return twin if self.location_manager.has_location(twin) else name
+
+    def ensure_drawer_at_stop(self, name: str) -> None:
+        """Move ``name``'s drawer to its linked stop if it isn't there.
+
+        Raises the tip to ``z_safe`` first, then emits ``PLATE_MOVE`` and
+        updates the compile-time drawer model. A location with no link, or a
+        drawer already at its stop, emits nothing.
+
+        Args:
+            name: Location name.
+
+        Raises:
+            DrawerNotAtStopError: If the drawer is undefined, misconfigured,
+                has no such stop, or is at an unknown position (e.g. not
+                homed), since no move can be planned from there.
+        """  # ruff: ignore[docstring-extraneous-exception]
+        needed = self.location_manager.drawer_move_needed(name)
+        if needed is None:
+            return
+        drawer, _stop, required, _actual = needed
+        axes = self.location_manager.axis_config
+        self.raise_tip((axes.z_safe if axes is not None else None) or 0.0)
+        self.plate_move(drawer, required)
+        self.location_manager.set_drawer_position(drawer, required)
+
     def get_deck_coordinate(
         self, name: str, row: int | None = None, col: int | None = None
     ) -> Coordinate:
@@ -1149,7 +1192,7 @@ class AutoPipette:
                 manager.reset_tips(name)
             peeked = manager.peek_tip(boxes)
         if peeked is not None:
-            self.location_manager.check_drawer(peeked[0])
+            self.ensure_drawer_at_stop(peeked[0])
 
         # The supplying box comes back with the coordinate: boxes may sit at
         # different heights, so the dip distance must come from *that* box.
@@ -1214,7 +1257,7 @@ class AutoPipette:
             self.return_tip()
             return
 
-        self._check_drawer_of(self.location_manager.waste_container)
+        self._ensure_drawer_of(self.location_manager.waste_container)
         self.note_action("Disposing tip to waste container")
         waste = self.location_manager.waste_container
         curr_coor = self._offset(waste.next())
@@ -1268,7 +1311,7 @@ class AutoPipette:
         if self.state.tip_origin is None:
             raise NoTipOriginError()
         name, index = self.state.tip_origin
-        self.location_manager.check_drawer(name)
+        self.ensure_drawer_at_stop(name)
         box = self.location_manager.tipbox_manager.return_tip(name, index)
         coor = box.wells[index].coor
 
@@ -1690,6 +1733,8 @@ class AutoPipette:
         )
         if rise < 0:
             raise ValueError(f"air_gap_rise must be >= 0 mm, got {rise:g}")
+        source = self.resolve_location(source)
+        self.ensure_drawer_at_stop(source)
         coor_source = self.get_deck_coordinate(source, src_row, src_col)
         loc_source = self.location_manager.locations[source]
 
@@ -1849,6 +1894,7 @@ class AutoPipette:
         remaining = math.inf if unknown else self.state.liquid_ul
         plan: list[tuple[DispenseTarget, float]] = []
         emptied = False
+        targets = [t._replace(dest=self.resolve_location(t.dest)) for t in targets]
         for target in targets:
             loc = self.location_manager.locations.get(target.dest)
             if loc is None:
@@ -1909,6 +1955,7 @@ class AutoPipette:
             empties: Whether this dispense leaves the tip empty, so it ends
                 with a full clear and draws no new post-gap.
         """
+        self.ensure_drawer_at_stop(target.dest)
         coor = self.get_deck_coordinate(target.dest, target.row, target.col)
         loc = self.location_manager.locations[target.dest]
         assert not isinstance(loc, Coordinate)  # checked by dispense_to
@@ -2041,9 +2088,12 @@ class AutoPipette:
         """  # ruff: ignore[docstring-extraneous-exception]
         if vol_ul < 0:
             raise ValueError(f"Invalid volume: {vol_ul}μL. Volume must be positive.")
-        # Refuse before the tip pickup, not partway through the transfer.
+        # Refuse before the tip pickup, not partway through the transfer, what
+        # no drawer move could fix. The moves themselves happen on arrival.
+        source = self.resolve_location(source)
+        dest = self.resolve_location(dest)
         for name in (source, dest):
-            self.location_manager.check_drawer(name)
+            self.location_manager.drawer_move_needed(name)
 
         # Resolve here as well as in aspirate_volume: chunking below needs the
         # real air overhead, and passing the resolved values down keeps every
@@ -2153,11 +2203,12 @@ class AutoPipette:
 
         resolved: list[DispenseTarget] = []
         for split in splits:
-            if not self.location_manager.has_location(split.dest):
+            dest = self.resolve_location(split.dest)
+            if not self.location_manager.has_location(dest):
                 raise NotALocationError(split.dest)
 
-            self.location_manager.check_drawer(split.dest)
-            loc = self.location_manager.locations[split.dest]
+            self.location_manager.drawer_move_needed(dest)
+            loc = self.location_manager.locations[dest]
             if isinstance(loc, Coordinate):
                 raise ValueError(
                     f"Split destination '{split.dest}' is a coordinate, not a "
@@ -2168,7 +2219,7 @@ class AutoPipette:
             if split.well_id is not None:
                 # Raises ValueError naming the plate's dimensions if out of range.
                 row, col = well_id_to_rc(split.well_id, loc.num_row, loc.num_col)
-            resolved.append(DispenseTarget(split.dest, row, col, split.vol_ul))
+            resolved.append(DispenseTarget(dest, row, col, split.vol_ul))
 
         # Confirm the aspirate itself is physically possible before moving.
         self.fit_air_volumes(vol_ul, 0.0, 0.0)
@@ -2255,7 +2306,8 @@ class AutoPipette:
             raise ValueError(f"Invalid volume: {vol_ul}μL. Volume must be positive.")
 
         targets = self.resolve_splits(vol_ul, splits)
-        self.location_manager.check_drawer(source)
+        source = self.resolve_location(source)
+        self.location_manager.drawer_move_needed(source)
 
         pre_air_gap_ul, post_air_gap_ul, prewet_cycles, prewet_vol_ul = (
             self.resolve_technique(
@@ -2284,15 +2336,15 @@ class AutoPipette:
         self.dispense_to(targets, wiggle)
         self.finish_tip(tip_end)
 
-    def _check_drawer_of(self, location: Plate) -> None:
-        """`LocationManager.check_drawer` for a location held by object.
+    def _ensure_drawer_of(self, location: Plate) -> None:
+        """`ensure_drawer_at_stop` for a location held by object.
 
         Args:
             location: A registered location, e.g. the waste container.
         """
         for name, candidate in self.location_manager.locations.items():
             if candidate is location:
-                self.location_manager.check_drawer(name)
+                self.ensure_drawer_at_stop(name)
 
     def empty_tip_to_waste(self) -> None:
         """Expel whatever is left in the tip into the waste container.
@@ -2306,7 +2358,7 @@ class AutoPipette:
         waste = self.location_manager.waste_container
         if waste is None:
             raise NoWasteContainerError()
-        self._check_drawer_of(waste)
+        self._ensure_drawer_of(waste)
 
         self.note_action("Emptying leftover tip contents to waste container")
         curr_coor = self._offset(waste.next())
