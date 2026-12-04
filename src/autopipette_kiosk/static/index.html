@@ -239,6 +239,19 @@ STOP<span class="stop-sub">unavailable</span>
           <div class="move-feedback" id="moveAbsFeedback"></div>
         </div>
 
+        <!-- Absolute drawer move; acts on the plate picked beside Z. Hidden with no plates. -->
+        <div class="move-panel" id="movePanelPlate" hidden>
+          <div class="panel-header">Drawer position: <span id="plateAbsName">--</span></div>
+          <select class="move-loc-select" id="plateStopSelect" aria-label="Named stop"></select>
+          <button class="move-go-btn" id="plateStopGoBtn" disabled>Go: pick a stop</button>
+          <input type="number" inputmode="decimal" step="any" class="coord-input" id="plateAbsInput" placeholder="--" aria-label="Drawer position (mm)">
+          <div class="move-abs-actions">
+            <button class="move-go-btn" id="plateAbsGoBtn" disabled>Go: type a position</button>
+            <button class="move-clear-btn" id="plateAbsClearBtn">Clear</button>
+          </div>
+          <div class="move-feedback" id="plateAbsFeedback"></div>
+        </div>
+
         <div class="move-panel" id="movePanelLoc">
           <div class="panel-header">Named location</div>
           <select class="move-loc-select" id="moveLocSelect">

@@ -2,7 +2,9 @@
 // named-location move -- three thin adapters over the daemon's
 // movement.move/move_loc/move_rel RPCs (via /move, /move_loc, /move_rel),
 // a plate drawer jog column beside Z (issue #215: /plate_move with --rel,
-// /plates_out, /plates; hidden with no plates configured),
+// /plates_out, /plates; hidden with no plates configured), and an absolute
+// drawer move panel for the selected plate (a named stop or a typed mm,
+// /plate_move without rel),
 // plus the live position/homed banner relayed over the shared /ws/status
 // stream app.js already owns (App.onStatus).
 //
@@ -129,8 +131,10 @@
 
   function renderPlateReadout(position, homed) {
     const plate = selected();
-    document.getElementById('platePosLive').textContent =
-      typeof position === 'number' ? position.toFixed(2) : '--';
+    const posText = typeof position === 'number' ? position.toFixed(2) : '--';
+    document.getElementById('platePosLive').textContent = posText;
+    // Grey placeholder only; a push never writes into the field (as #268).
+    document.getElementById('plateAbsInput').placeholder = posText;
     document.getElementById('plateHomedLive').textContent =
       homed === undefined ? '' : (homed ? 'Homed' : 'Not homed');
     document.getElementById('plateStopLive').textContent = (plate && plate.stop) || '';
@@ -160,7 +164,60 @@
     }));
     const plate = selected();
     if (plate) renderPlateReadout(plate.position, plate.homed);
+    renderPlatePanel();
   }
+
+  // ── absolute drawer move: the selected plate to a named stop or a typed
+  // position (mm). Same /plate_move the jog uses, without rel; tapd checks
+  // the stop, the travel and the homed state. ──────────────────────────────
+  const stopSelect = document.getElementById('plateStopSelect');
+  const stopGoBtn = document.getElementById('plateStopGoBtn');
+  const absInput = document.getElementById('plateAbsInput');
+  const absGoBtn = document.getElementById('plateAbsGoBtn');
+
+  function renderPlatePanel() {
+    const plate = selected();
+    document.getElementById('movePanelPlate').hidden = !plate;
+    if (!plate) return;
+    document.getElementById('plateAbsName').textContent = plate.name;
+    const previous = stopSelect.value;
+    const stops = Object.entries(plate.stops || {}).sort((a, b) => a[1] - b[1]);
+    stopSelect.replaceChildren(new Option('Select a stop…', ''),
+      ...stops.map(([name, mm]) => new Option(`${name} (${mm} mm)`, name)));
+    if (stops.some(([name]) => name === previous)) stopSelect.value = previous;
+    renderPlateGo();
+  }
+
+  function renderPlateGo() {
+    const stop = stopSelect.value;
+    stopGoBtn.disabled = !stop;
+    stopGoBtn.textContent = stop ? `Go to ${stop}` : 'Go: pick a stop';
+    const bad = absInput.validity.badInput;
+    const value = parseFloat(absInput.value);
+    absGoBtn.disabled = bad || !Number.isFinite(value);
+    absGoBtn.textContent = bad ? 'Go: not a number'
+      : absGoBtn.disabled ? 'Go: type a position' : `Go to ${value} mm`;
+  }
+
+  async function plateGo(target, onOk) {
+    if (running || !selectedPlate) return;
+    const body = { plate: selectedPlate, target: String(target) };
+    const ok = await postMove('/plate_move', body, document.getElementById('plateAbsFeedback'));
+    if (ok && onOk) onOk();
+    loadPlates();
+  }
+
+  stopSelect.addEventListener('change', renderPlateGo);
+  absInput.addEventListener('input', renderPlateGo);
+  stopGoBtn.addEventListener('click', () => plateGo(stopSelect.value));
+  absGoBtn.addEventListener('click', () => plateGo(absInput.value, () => {
+    absInput.value = '';
+    renderPlateGo();
+  }));
+  document.getElementById('plateAbsClearBtn').addEventListener('click', () => {
+    absInput.value = '';
+    renderPlateGo();
+  });
 
   async function loadPlates() {
     const col = document.getElementById('movePlateCol');

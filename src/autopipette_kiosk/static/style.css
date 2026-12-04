@@ -2263,6 +2263,10 @@ html.desktop-mode .layout-toggle-btn {
 .plate-jog-btn:active,
 .plates-out-btn:active { background: var(--border); }
 
+/* Absolute drawer move panel: shown only when plates exist */
+#movePanelPlate[hidden] { display: none; }
+#movePanelPlate .coord-input { margin-top: 4px; }
+
 .plate-readout {
   font-family: var(--mono);
   font-size: 11px;

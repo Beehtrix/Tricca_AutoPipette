@@ -1514,7 +1514,9 @@ class AutoPipetteService:
             Result with ``data["plates"]``: per plate ``name``, ``letter``,
             ``homed``, ``position`` (mm, None if unknown), ``stop`` (the
             nearest named stop within ``park_tol``, else ``out`` at 0 or
-            ``in`` at ``position_max``, else None) and ``tip_safe`` (homed and within
+            ``in`` at ``position_max``, else None), ``stops`` (the plate's
+            named stops, name to mm; empty with no ``drawers`` entry, for
+            the kiosk's stop picker) and ``tip_safe`` (homed and within
             ``park_tol`` of one of Klipper's tip-safe positions, interlock
             rule I2). ``ok=False`` with no plates configured.
         """
@@ -1528,10 +1530,10 @@ class AutoPipetteService:
         for plate in axes.plates:
             homed = state.is_plate_homed(plate.name)
             position = state.axis_position(plate.letter)
+            drawer = drawers.get(plate.name)
             stop: str | None = None
             tip_safe = False
             if position is not None:
-                drawer = drawers.get(plate.name)
                 ends = {"out": 0.0, "in": plate.position_max}
                 # A named stop wins; the ends of travel are the fallback.
                 for stops in (drawer.stops if drawer is not None else {}, ends):
@@ -1552,6 +1554,7 @@ class AutoPipetteService:
                 "homed": homed,
                 "position": position,
                 "stop": stop,
+                "stops": dict(drawer.stops) if drawer is not None else {},
                 "tip_safe": tip_safe,
             })
         return CommandResult(

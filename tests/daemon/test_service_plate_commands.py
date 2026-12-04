@@ -438,6 +438,7 @@ class TestPlatesStatus:
                     "homed": False,
                     "position": 200.0,
                     "stop": None,
+                    "stops": {},
                     "tip_safe": False,
                 },
                 {
@@ -446,6 +447,7 @@ class TestPlatesStatus:
                     "homed": True,
                     "position": 120.05,
                     "stop": "work_b",
+                    "stops": {"work_a": 0, "work_b": 120, "cover": 300, "load": 350},
                     "tip_safe": True,
                 },
             ]
