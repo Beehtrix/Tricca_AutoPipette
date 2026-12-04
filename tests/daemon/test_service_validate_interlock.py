@@ -138,12 +138,8 @@ def test_one_finding_per_violation_with_its_line(svc: AutoPipetteService) -> Non
             "Klipper will refuse this (I4): home Z and raise the tip before "
             "homing plates (Z 5 > z_safe 0).",
         ),
-        (
-            7,
-            "error",
-            "Location 'sample_plate' needs drawer 'plate2' at stop 'work_b'; "
-            "the drawer is at 350 mm.",
-        ),
+        # Line 7's aspirate no longer errs: pipetting moves plate2 to work_b
+        # itself (raising the tip first), so there is nothing to refuse.
     ]
 
 
