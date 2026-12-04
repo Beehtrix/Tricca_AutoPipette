@@ -1,46 +1,47 @@
-// Layout toggle: switches between touch-optimised (default) and desktop
-// layout by toggling `html.desktop-mode`, which activates style-desktop.css.
-// Preference is saved to localStorage so it survives reloads.
+// Display preferences, per panel, in Settings -> Display (issue #293):
+//   - Layout: touch (default) or desktop, as `html.desktop-mode`, which
+//     style-desktop.css keys on.
+//   - Theme: light (default: glare and blue shift on nick's panel, #295)
+//     or dark, as `html.theme-dark`, which style.css's tokens key on.
+// Each is saved to localStorage so it survives reloads.
 //
-// Loaded in <head>, so the class is on <html> before first paint: no
-// layout flash on load. Storage can be unavailable (private window,
-// blocked site data); the touch layout is then the default every load.
+// Loaded in <head>, so the classes are on <html> before first paint: no
+// flash on load. Storage can be unavailable (private window, blocked site
+// data); the defaults then apply every load.
 (() => {
-  const KEY = 'ap-layout';
-  const DESKTOP = 'desktop';
-  const TOUCH = 'touch';
+  const root = document.documentElement;
+  const PREFS = [
+    // [storage key, html class, saved value that sets it, button, label,
+    //  label text when off, label text when on]
+    ['ap-layout', 'desktop-mode', 'desktop', 'layoutToggleBtn', 'layoutToggleLabel', 'Desktop', 'Touch'],
+    ['ap-theme', 'theme-dark', 'dark', 'themeToggleBtn', 'themeToggleLabel', 'dark', 'light'],
+  ];
 
-  function isDesktop() {
-    return document.documentElement.classList.contains('desktop-mode');
+  function load(key) {
+    try { return localStorage.getItem(key); } catch (e) { return null; }
   }
 
-  function apply(mode, save) {
-    const desktop = mode === DESKTOP;
-    document.documentElement.classList.toggle('desktop-mode', desktop);
-    const btn = document.getElementById('layoutToggleBtn');
-    const lbl = document.getElementById('layoutToggleLabel');
-    if (btn) btn.title = desktop
-      ? 'Switch to touch layout'
-      : 'Switch to desktop layout';
-    if (lbl) lbl.textContent = desktop ? 'Touch' : 'Desktop';
-    if (save) {
-      try { localStorage.setItem(KEY, mode); } catch (e) { /* not remembered */ }
-    }
+  function save(key, value) {
+    try { localStorage.setItem(key, value); } catch (e) { /* not remembered */ }
   }
 
-  // Apply saved preference immediately (before paint)
-  let saved = null;
-  try { saved = localStorage.getItem(KEY); } catch (e) { /* touch default */ }
-  if (saved === DESKTOP) apply(DESKTOP, false);
+  // Apply saved preferences immediately (before paint).
+  PREFS.forEach(([key, cls, on]) => root.classList.toggle(cls, load(key) === on));
 
-  // Wire up the button once the DOM is ready
+  // Wire up the Settings buttons once the DOM is ready. Each label names
+  // the setting a tap switches to.
   document.addEventListener('DOMContentLoaded', () => {
-    const btn = document.getElementById('layoutToggleBtn');
-    if (!btn) return;
-    // Sync label to whatever was applied above
-    apply(isDesktop() ? DESKTOP : TOUCH, false);
-    btn.addEventListener('click', () => {
-      apply(isDesktop() ? TOUCH : DESKTOP, true);
+    PREFS.forEach(([key, cls, on, btnId, labelId, offText, onText]) => {
+      const btn = document.getElementById(btnId);
+      const label = document.getElementById(labelId);
+      if (!btn || !label) return;
+      const sync = () => { label.textContent = root.classList.contains(cls) ? onText : offText; };
+      sync();
+      btn.addEventListener('click', () => {
+        const enabled = root.classList.toggle(cls);
+        save(key, enabled ? on : 'off');
+        sync();
+      });
     });
   });
 })();

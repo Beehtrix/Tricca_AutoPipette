@@ -45,7 +45,7 @@
     // supplies no tips, so its grid is hidden until it's enabled again.
     const enabled = box.enabled !== false;
     const card = document.createElement('div');
-    card.className = 'tipbox-card';
+    card.className = 'card tipbox-card';
     card.classList.toggle('tipbox-disabled', !enabled);
     card.dataset.box = box.name;
 
@@ -62,14 +62,14 @@
       : 'disabled';
     if (enabled) {
       const resetBtn = document.createElement('button');
-      resetBtn.className = 'tipbox-reset-btn';
+      resetBtn.className = 'btn btn-secondary tipbox-reset-btn';
       resetBtn.textContent = 'Reloaded';
       resetBtn.title = `Mark ${box.name} as full`;
       resetBtn.addEventListener('click', () => resetBox(box.name));
       header.appendChild(resetBtn);
     }
     const toggleBtn = document.createElement('button');
-    toggleBtn.className = `tipbox-toggle-btn ${enabled ? 'tipbox-toggle-disable' : 'tipbox-toggle-enable'}`;
+    toggleBtn.className = `btn btn-secondary tipbox-toggle-btn ${enabled ? 'tipbox-toggle-disable' : 'tipbox-toggle-enable'}`;
     toggleBtn.textContent = enabled ? 'Disable' : 'Enable';
     toggleBtn.title = enabled
       ? `Stop drawing tips from ${box.name}`

@@ -39,13 +39,28 @@ const App = (() => {
   // compact pill (below) and run.js's detailed card derive their text from,
   // instead of each keeping its own capitalize expression / icon map.
   const STATUS_LABELS = { idle: 'Idle', running: 'Running', done: 'Done', error: 'Error' };
-  const STATUS_ICONS = { idle: '○', running: '◌', done: '✓', error: '✕' };
+  // Names of index.html's sprite symbols (#i-<name>), drawn with icon().
+  const STATUS_ICONS = { idle: 'idle', running: 'running', done: 'check', error: 'x' };
 
   function describeStatus(s) {
     return {
       label: STATUS_LABELS[s] || 'Unknown',
-      icon: STATUS_ICONS[s] || '○',
+      icon: STATUS_ICONS[s] || 'idle',
     };
+  }
+
+  // An inline SVG icon from index.html's sprite (issue #293): drawn, so it
+  // never depends on the CB1's installed fonts (#279). Decorative: the
+  // control's text or title names it.
+  function icon(name) {
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'icon');
+    svg.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS(NS, 'use');
+    use.setAttribute('href', `#i-${name}`);
+    svg.appendChild(use);
+    return svg;
   }
 
   // Shared "is a run currently active" predicate -- the boolean counterpart
@@ -170,7 +185,7 @@ const App = (() => {
     const label = document.getElementById('statusPillLabel');
     const klippy = status.klippy_state;
     if (klippy !== 'ready') {
-      pill.className = 'status-pill error';
+      pill.className = 'pill status-pill error';
       label.textContent = klippy && klippy !== 'unknown'
         ? `Klipper ${klippy}`
         : 'Waiting for Klipper';
@@ -180,7 +195,7 @@ const App = (() => {
     const s = status.status || 'idle';
     const job = status.last_job;
     const failed = !isRunActive(s) && job && job.state !== 'completed';
-    pill.className = `status-pill ${failed ? 'error' : s}`;
+    pill.className = `pill status-pill ${failed ? 'error' : s}`;
     label.textContent = failed
       ? (job.message || `Job ${job.state}`)
       : describeStatus(s).label;
@@ -314,10 +329,10 @@ const App = (() => {
       text.className = 'confirm-question';
       text.textContent = question;
       const yesBtn = document.createElement('button');
-      yesBtn.className = 'confirm-yes';
+      yesBtn.className = 'btn btn-warn confirm-yes';
       yesBtn.textContent = yes;
       const noBtn = document.createElement('button');
-      noBtn.className = 'confirm-no';
+      noBtn.className = 'btn btn-secondary confirm-no';
       noBtn.textContent = no;
       group.append(text, yesBtn, noBtn);
 
@@ -429,7 +444,7 @@ const App = (() => {
   document.addEventListener('DOMContentLoaded', init);
 
   return {
-    onStatus, getStatus, registerPage, switchTo, describeStatus, isRunActive, isKlippyReady,
+    onStatus, getStatus, registerPage, switchTo, describeStatus, icon, isRunActive, isKlippyReady,
     lockReason, notice, confirmTap,
   };
 })();

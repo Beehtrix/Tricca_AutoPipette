@@ -121,8 +121,8 @@ def test_folder_navigation_selects_and_checks_nested_protocol(
     expect(page.locator("#selectionName")).to_have_text("examples/transfers/a")
     page.click("#checkBtn")
     expect(page.locator("#findingsList")).to_contain_text("No issues found")
-    page.get_by_role("button", name="← Back").click()
-    page.get_by_role("button", name="← Back").click()
+    page.get_by_role("button", name="Back").click()
+    page.get_by_role("button", name="Back").click()
     expect(page.locator(".protocol-item")).to_have_count(1)
 
 
@@ -172,7 +172,7 @@ def test_a_failed_run_shows_the_error_label_and_icon_on_both_widgets(
 
     expect(page.locator("#statusPillLabel")).to_have_text("Error")
     expect(page.locator("#statusState")).to_have_text("Error")
-    expect(page.locator("#statusIcon")).to_have_text("✕")
+    expect(page.locator("#statusIcon")).to_have_attribute("data-icon", "x")
 
 
 def test_check_button_reports_no_issues_for_a_clean_protocol(
