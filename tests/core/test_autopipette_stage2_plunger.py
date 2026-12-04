@@ -56,7 +56,7 @@ class TestAbsoluteTargets:
         lines = _lines(ap)
 
         assert _p_moves(lines) == [
-            f"G1 P-5.0 F{asp}",  # pre-aspirate air gap
+            f"G1 P-5.0 F{disp}",  # pre-aspirate air gap (drawn at the dispense speed)
             f"G1 P-25.0 F{asp}",  # liquid
             f"G1 P-15.0 F{disp}",  # metered dispense
             f"G1 P-5.0 F{disp}",  # the rest of the liquid

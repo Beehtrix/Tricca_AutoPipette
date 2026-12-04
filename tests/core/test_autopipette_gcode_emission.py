@@ -155,10 +155,11 @@ def test_stage2_coordinated_air_gap_emission(pipette_with_plates: AutoPipette) -
     ``air_gap_rise_mm=2``, at stage 2 from the homed zero. Reviewed by hand:
     Z stops at 3.0, 2 mm above plate_a's clearance height 5.0; the pre gap
     (5.519353 mm of plunger) rides the 2 mm descent to ``Z5.0`` at
-    F543.542 = 1500 x 2/5.519353, so the plunger runs at exactly its
-    25 mm/s, with accel 72.472 = 200 x 2/5.519353; the liquid is drawn
-    stationary at the dip; the post gap (4.302626 mm) rides the rise back
-    to ``Z3.0`` at F697.249 / accel 92.966, scaled the same way. Each
+    F1087.084 = 3000 x 2/5.519353, so the plunger runs at exactly its
+    50 mm/s (air gaps use the dispense speed), with accel
+    72.472 = 200 x 2/5.519353; the liquid is drawn stationary at the dip;
+    the post gap (4.302626 mm) rides the rise back to ``Z3.0`` at
+    F1394.497 = 3000 x 2/4.302626 / accel 92.966, scaled the same way. Each
     restores the gantry's 3000. The dispense (issue #205) pushes the post
     gap out first (``P-20.77252``), then the 20 μL of liquid
     (``P-5.519353``), then clears to ``P0``, which pushes out the pre gap

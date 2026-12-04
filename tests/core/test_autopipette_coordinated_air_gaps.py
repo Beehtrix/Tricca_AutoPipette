@@ -73,7 +73,7 @@ class TestCoordinatedSegments:
             (3.0, -27.0),
         ]
         # The descent to the segment's start is a plain Z move above clearance.
-        assert lines.index("G1 Z3.0 F12000.0") < lines.index("G1 Z5.0 P-5.0 F600.0")
+        assert lines.index("G1 Z3.0 F12000.0") < lines.index("G1 Z5.0 P-5.0 F1200.0")
         # The liquid itself is still drawn stationary, inside the well.
         assert "G1 P-25.0 F1500.0" in lines
 
@@ -93,19 +93,20 @@ class TestCoordinatedSegments:
             assert start <= CLEARANCE_Z
             assert end <= CLEARANCE_Z
 
-    def test_plunger_never_exceeds_its_aspirate_speed_or_accel(
+    def test_plunger_never_exceeds_its_air_speed_or_accel(
         self, ap: AutoPipette
     ) -> None:
         lines = _aspirate(ap, 2.0)
-        # Klipper's F is the Z speed here; the plunger moves |dP|/|dZ| times
-        # as fast, and accelerates |dP|/|dZ| times as hard.
-        pre = lines.index("G1 Z5.0 P-5.0 F600.0")
-        post = lines.index("G1 Z3.0 P-27.0 F1500.0")
+        # Air gaps run at the dispense speed. Klipper's F is the Z speed here;
+        # the plunger moves |dP|/|dZ| times as fast, and accelerates |dP|/|dZ|
+        # times as hard.
+        pre = lines.index("G1 Z5.0 P-5.0 F1200.0")
+        post = lines.index("G1 Z3.0 P-27.0 F3000.0")
 
         assert ap.syringe.speed_aspirate == pytest.approx(600.0 / 60 * 5.0 / 2.0)
         assert lines[pre - 1] == "SET_VELOCITY_LIMIT ACCEL=80.0"  # 200 * 2/5
         assert lines[pre + 1] == f"SET_VELOCITY_LIMIT ACCEL={ap.gantry_accel}"
-        assert ap.syringe.speed_aspirate == pytest.approx(1500.0 / 60 * 2.0 / 2.0)
+        assert ap.syringe.speed_dispense == pytest.approx(3000.0 / 60 * 2.0 / 2.0)
         assert lines[post - 1] == "SET_VELOCITY_LIMIT ACCEL=200.0"
 
     def test_z_keeps_its_own_speed_when_the_plunger_is_the_short_leg(

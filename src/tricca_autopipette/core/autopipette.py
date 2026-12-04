@@ -1739,13 +1739,20 @@ class AutoPipette:
             self.move_to(Coordinate(x=coor_source.x, y=coor_source.y, z=above_z))
             self.home_pipette_stepper()
             self.operate_syringe(
-                FluidDisplacement.aspiration, pre_air_gap_ul, z_move=(above_z, clear_z)
+                FluidDisplacement.aspiration,
+                pre_air_gap_ul,
+                speed=self._air_speed(),
+                z_move=(above_z, clear_z),
             )
         else:
             self.move_to(coor_source)
             self.home_pipette_stepper()
             if pre_air_gap_ul:
-                self.operate_syringe(FluidDisplacement.aspiration, pre_air_gap_ul)
+                self.operate_syringe(
+                    FluidDisplacement.aspiration,
+                    pre_air_gap_ul,
+                    speed=self._air_speed(),
+                )
 
         depth = self._dip_depth(loc_source.get_dip_distance(volume))
         self.dip_z_down(coor_source, depth)
@@ -1769,7 +1776,11 @@ class AutoPipette:
                     )
                 )
                 self.operate_syringe(FluidDisplacement.dispense, pre_air_gap_ul)
-                self.operate_syringe(FluidDisplacement.aspiration, pre_air_gap_ul)
+                self.operate_syringe(
+                    FluidDisplacement.aspiration,
+                    pre_air_gap_ul,
+                    speed=self._air_speed(),
+                )
                 self.dip_z_down(coor_source, depth)
 
         # Aspirate liquid
@@ -1783,6 +1794,7 @@ class AutoPipette:
             self.operate_syringe(
                 FluidDisplacement.aspiration,
                 post_air_gap_ul,
+                speed=self._air_speed(),
                 z_move=(clear_z, above_z) if coordinated else None,
             )
         self.state.liquid_ul = volume
@@ -1940,13 +1952,27 @@ class AutoPipette:
         # Redrawn at travel height: lower down, the tip may still be in the
         # liquid it just dispensed and would draw some of it back.
         if not empties and post:
-            self.operate_syringe(FluidDisplacement.aspiration, post)
+            self.operate_syringe(
+                FluidDisplacement.aspiration, post, speed=self._air_speed()
+            )
 
         if empties:
             self.home_pipette_stepper()
             self._clear_tip_contents()
         else:
             self.state.liquid_ul = max(0.0, self.state.liquid_ul - volume)
+
+    def _air_speed(self) -> float:
+        """Speed for drawing an air gap, in mm/s.
+
+        Air gaps are only air, so they run at the fast dispense speed instead
+        of the slow aspirate speed that meters liquid. This is a stand-in
+        until air gets a setting of its own.
+
+        Returns:
+            The syringe's ``speed_dispense``.
+        """
+        return self.syringe.speed_dispense
 
     def _clear_tip_contents(self) -> None:
         """Record that the tip holds nothing."""
