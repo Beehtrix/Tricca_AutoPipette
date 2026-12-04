@@ -291,23 +291,28 @@ class LocationManager:
         """
         self.drawer_positions[drawer] = float(position)
 
-    def check_drawer(self, name: str) -> None:
-        """Refuse a drawer-linked location unless its drawer is at its stop.
+    def drawer_move_needed(self, name: str) -> tuple[str, str, float, float] | None:
+        """Where a linked location's drawer must go, or None if it needn't move.
 
-        tapd's early refusal (issue #142, addendum D40); Klipper's interlock
-        stays the authority. A location with no link passes.
+        Raises for everything that no move could fix, so a caller that then
+        moves the drawer is moving it somewhere valid.
 
         Args:
             name: Location name.
 
+        Returns:
+            ``(drawer, stop, required_mm, actual_mm)`` when the drawer is at a
+            known position other than the linked stop, else None (no link, or
+            already at the stop).
+
         Raises:
             DrawerNotAtStopError: If the location is linked and its drawer is
-                undefined, rejected by Klipper's config, at an unknown
-                position, or not within ``park_tol`` of the linked stop.
+                undefined, rejected by Klipper's config, without that stop, or
+                at an unknown position.
         """
         link = self.drawer_links.get(name)
         if link is None:
-            return
+            return None
         drawer_name, stop = link
         drawer = self.drawers.get(drawer_name)
         if drawer is None:
@@ -328,6 +333,28 @@ class LocationManager:
             )
         tol = (self.axis_config.park_tol if self.axis_config else None) or 0.0
         if abs(actual - required) > tol:
+            return drawer_name, stop, required, actual
+        return None
+
+    def check_drawer(self, name: str) -> None:
+        """Refuse a drawer-linked location unless its drawer is at its stop.
+
+        tapd's early refusal (issue #142, addendum D40); Klipper's interlock
+        stays the authority. A location with no link passes. Pipetting moves
+        the drawer instead (`AutoPipette.ensure_drawer_at_stop`); this stays
+        the refusal for everything else, e.g. ``move_loc``.
+
+        Args:
+            name: Location name.
+
+        Raises:
+            DrawerNotAtStopError: If the location is linked and its drawer is
+                undefined, rejected by Klipper's config, at an unknown
+                position, or not within ``park_tol`` of the linked stop.
+        """
+        needed = self.drawer_move_needed(name)
+        if needed is not None:
+            drawer_name, stop, _required, actual = needed
             raise DrawerNotAtStopError(name, drawer_name, stop, f"at {actual:g} mm")
 
     def set_coordinate(self, name: str, coord: Coordinate) -> None:

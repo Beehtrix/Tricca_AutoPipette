@@ -696,6 +696,15 @@ class PipetteModel(BaseModel):
             "None draws in load order"
         ),
     )
+    location_suffix: str = Field(
+        default="",
+        description=(
+            "When non-empty, pipetting a location NAME uses NAME + this suffix "
+            "if that location exists (e.g. '_p1000' picks 'plate2_p1000'), so "
+            "one protocol serves pipettes whose nozzles reach a drawer at "
+            "different stops"
+        ),
+    )
 
 
 # ============================================================================
