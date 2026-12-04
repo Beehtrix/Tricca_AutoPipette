@@ -185,6 +185,7 @@ _COMMANDS: list[_CommandDoc] = [
     _CommandDoc("set", parser=TAPCmdParsers.parser_set),
     _CommandDoc("coor", parser=TAPCmdParsers.parser_coor),
     _CommandDoc("plate", parser=TAPCmdParsers.parser_plate),
+    _CommandDoc("reset_dip", parser=TAPCmdParsers.parser_reset_dip),
     _CommandDoc("reset_plate", parser=TAPCmdParsers.parser_reset_plate),
     _CommandDoc(
         "reset_plates",

@@ -110,7 +110,7 @@ from tricca_autopipette.core.pipette_models import (
     SystemConfig,
     TipState,
 )
-from tricca_autopipette.core.plates import Plate, PlateParams
+from tricca_autopipette.core.plates import Plate, PlateParams, TipBox
 from tricca_autopipette.core.splits import parse_splits_spec
 from tricca_autopipette.core.traversal import parse_well_ranges, well_id_to_rc
 from tricca_autopipette.core.volume_converter import VolumeConverter
@@ -2311,6 +2311,46 @@ class AutoPipetteService:
             ),
         )
 
+    def _reset_dip_trackers(self) -> None:
+        """Reset every non-tipbox plate well's ``dip_curr`` to ``dip_top``.
+
+        The cylinder dip strategy advances ``dip_curr`` toward ``dip_btm`` as
+        liquid is removed. Every run assumes fresh stocks, so that depth must
+        not carry over from a previous run. Tipboxes are skipped (they track
+        real consumed-tip state).
+        """
+        loc_mgr = self._autopipette.location_manager
+        for location in loc_mgr.locations.values():
+            if isinstance(location, Plate) and not isinstance(location, TipBox):
+                for well in location.wells:
+                    well.dip_curr = well.dip_top
+
+    def reset_dip(self, args: ResetPlateArgs) -> CommandResult:
+        """Reset one plate's wells' dip tracker back to ``dip_top``.
+
+        Manual/debug counterpart of the automatic reset at protocol start.
+
+        Args:
+            args: Name of the plate (or singleton well plate) to reset.
+
+        Returns:
+            Result describing the reset, or ``ok=False`` if the name doesn't
+            exist or isn't a non-tipbox plate.
+        """
+        loc_mgr = self._autopipette.location_manager
+        if not loc_mgr.has_location(args.name):
+            return CommandResult(ok=False, message=f"Location '{args.name}' not found.")
+        location = loc_mgr.locations[args.name]
+        if not isinstance(location, Plate) or isinstance(location, TipBox):
+            return CommandResult(
+                ok=False, message=f"'{args.name}' is not a well plate."
+            )
+        for well in location.wells:
+            well.dip_curr = well.dip_top
+        return CommandResult(
+            ok=True, message=f"Reset '{args.name}' dip tracker to dip_top."
+        )
+
     def reset_plate(self, args: ResetPlateArgs) -> CommandResult:
         """Reset a specific plate's current position to the origin well.
 
@@ -4330,6 +4370,7 @@ class AutoPipetteService:
                 # Seed the stage-2 plunger model once, at protocol start.
                 self._sync_plunger()
                 self._seed_drawer_model()
+                self._reset_dip_trackers()
                 for line in commands:
                     self._dispatch_protocol_line(line)
                 # Held from here until the upload has started the print, so
@@ -4603,6 +4644,7 @@ class AutoPipetteService:
             ):
                 self._sync_plunger()
                 self._seed_drawer_model()
+                self._reset_dip_trackers()
                 interlock = self._interlock_model()
                 boxes = self._autopipette.location_manager.tipbox_manager.boxes
                 left = {name: box.remaining for name, box in boxes.items()}
@@ -5384,6 +5426,9 @@ _LINE_DISPATCH: dict[str, _LineCommand] = {
     "coor": _LineCommand(TAPCmdParsers.parser_coor, CoorArgs, AutoPipetteService.coor),
     "plate": _LineCommand(
         TAPCmdParsers.parser_plate, PlateArgs, AutoPipetteService.plate
+    ),
+    "reset_dip": _LineCommand(
+        TAPCmdParsers.parser_reset_dip, ResetPlateArgs, AutoPipetteService.reset_dip
     ),
     "reset_plate": _LineCommand(
         TAPCmdParsers.parser_reset_plate, ResetPlateArgs, AutoPipetteService.reset_plate
