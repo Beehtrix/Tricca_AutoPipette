@@ -452,7 +452,7 @@ class TestSettings:
             "key": "speed_xy",
             "value": 38000.0,
             "min": 100,
-            "max": 38000,
+            "max": 39000,
             "category": "system",
             "filename": DefaultFilenames.CONFIG_SYSTEM,
             "key_path": "gantry.speed_xy",
