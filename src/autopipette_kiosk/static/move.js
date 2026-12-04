@@ -35,10 +35,27 @@
 
   // A config change (pipette/gantry/system swap) also makes tapd refuse
   // moves until a full home, though Klipper still reports xyz homed.
+  // The jog buttons look disabled too (issue #282), so nobody taps one
+  // and only then learns the move is refused.
   function renderNotHomedBanner(homedAxes, homingInvalidated) {
-    document.getElementById('moveNotHomedBanner').classList.toggle(
-      'active', homingInvalidated || !isHomed(homedAxes));
+    const notHomed = homingInvalidated || !isHomed(homedAxes);
+    document.getElementById('moveNotHomedBanner').classList.toggle('active', notHomed);
+    document.querySelectorAll('#movePanelJog .dpad-btn, #movePanelJog .plate-jog-btn, #platesOutBtn')
+      .forEach(btn => { btn.disabled = notHomed; });
   }
+
+  // ── sub-views (issue #282): Jog, Go to, Location ──────────────────────
+  function showView(view) {
+    document.getElementById('moveColumns').dataset.view = view;
+    document.querySelectorAll('.move-view-btn').forEach(btn =>
+      btn.classList.toggle('active', btn.dataset.view === view));
+  }
+
+  document.getElementById('moveViews').addEventListener('click', e => {
+    const btn = e.target.closest('.move-view-btn');
+    if (btn) showView(btn.dataset.view);
+  });
+  renderNotHomedBanner('', false);
 
   // ── live position: shown beside each field and as its grey placeholder;
   // a push never writes into a field, so it can't swap the target Go sends
@@ -298,5 +315,13 @@
     postMove('/move_loc', body, document.getElementById('moveLocFeedback'));
   });
 
-  App.registerPage('move', { onShow: () => { loadLocations(); loadPlates(); } });
+  // The tab always opens at the top, on Jog (issue #282).
+  App.registerPage('move', {
+    onShow: () => {
+      showView('jog');
+      document.getElementById('page-move').scrollTop = 0;
+      loadLocations();
+      loadPlates();
+    },
+  });
 })();

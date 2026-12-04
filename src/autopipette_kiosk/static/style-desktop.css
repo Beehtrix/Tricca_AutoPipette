@@ -146,6 +146,12 @@ html.desktop-mode #page-move.active {
   gap: 20px;
 }
 
+/* Room for all three panels side by side, so no sub-view switch. */
+html.desktop-mode .move-views { display: none; }
+html.desktop-mode .move-columns .move-panel { display: flex; }
+html.desktop-mode .move-panel > .panel-header { display: block; }
+html.desktop-mode #movePanelJog .step-selector { flex-direction: row; }
+
 html.desktop-mode .move-columns {
   display: grid;
   grid-template-columns: repeat(3, minmax(220px, 1fr));

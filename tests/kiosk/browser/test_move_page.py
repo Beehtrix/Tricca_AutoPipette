@@ -93,6 +93,7 @@ def test_a_typed_value_survives_a_live_update_after_focus_moves_on(
     # replace X with the live position, and Go sent that instead.
     page.goto(live_kiosk_server_with_moonraker.url)
     page.click('.tab-btn[data-page="move"]')
+    page.click('.move-view-btn[data-view="goto"]')  # issue #282
 
     page.fill("#moveXInput", "222")
     page.click("#moveYInput")
@@ -143,6 +144,7 @@ def test_go_is_disabled_until_a_target_is_typed(
 ) -> None:
     page.goto(live_kiosk_server.url)
     page.click('.tab-btn[data-page="move"]')
+    page.click('.move-view-btn[data-view="goto"]')  # issue #282
     go = page.locator("#moveAbsGoBtn")
     expect(go).to_be_disabled()
     expect(go).to_have_text("Go: type a target")
@@ -159,6 +161,7 @@ def test_go_sends_only_the_typed_axes_with_no_live_position(
     # No push has arrived, so no live position is known: Go still works.
     page.goto(live_kiosk_server.url)
     page.click('.tab-btn[data-page="move"]')
+    page.click('.move-view-btn[data-view="goto"]')  # issue #282
     page.fill("#moveZInput", "5")
 
     with page.expect_request("**/move") as request:
@@ -173,6 +176,7 @@ def test_a_refused_move_keeps_the_typed_values(
     # The plain daemon starts unhomed, so the move is refused (409).
     page.goto(live_kiosk_server.url)
     page.click('.tab-btn[data-page="move"]')
+    page.click('.move-view-btn[data-view="goto"]')  # issue #282
     page.fill("#moveXInput", "222")
     page.fill("#moveYInput", "10")
 
@@ -192,6 +196,7 @@ def test_a_successful_move_clears_the_fields(
     live_control_plane.service.moonraker_state.set_homed(True)
     page.goto(live_kiosk_server.url)
     page.click('.tab-btn[data-page="move"]')
+    page.click('.move-view-btn[data-view="goto"]')  # issue #282
     page.fill("#moveXInput", "222")
 
     page.click("#moveAbsGoBtn")
@@ -206,6 +211,7 @@ def test_clear_empties_every_field(
 ) -> None:
     page.goto(live_kiosk_server.url)
     page.click('.tab-btn[data-page="move"]')
+    page.click('.move-view-btn[data-view="goto"]')  # issue #282
     page.fill("#moveXInput", "1")
     page.fill("#moveYInput", "2")
     page.fill("#moveZInput", "3")
@@ -217,13 +223,18 @@ def test_clear_empties_every_field(
     expect(page.locator("#moveAbsGoBtn")).to_have_text("Go: type a target")
 
 
-def test_dpad_click_when_not_homed_shows_the_real_daemon_error(
-    page: Page, live_kiosk_server: LiveKioskServer
+def test_dpad_click_refused_by_the_daemon_shows_its_error(
+    page: Page,
+    live_kiosk_server_with_moonraker: LiveKioskServer,
+    live_control_plane: LiveControlPlane,
 ) -> None:
     # Proves the click -> POST /move_rel -> error-feedback round trip end
-    # to end against the real (unhomed) daemon, not a mocked fetch.
-    page.goto(live_kiosk_server.url)
+    # to end against the real daemon, not a mocked fetch: Klipper reports
+    # xyz homed (so the buttons are enabled, issue #282), but tapd's own
+    # state is unhomed and refuses the move.
+    page.goto(live_kiosk_server_with_moonraker.url)
     page.click('.tab-btn[data-page="move"]')
+    _push_position(live_control_plane, [0.0, 0.0, 0.0])
 
     page.click(".dpad-xplus")
 
@@ -246,10 +257,16 @@ def test_dpad_click_when_not_homed_shows_the_real_daemon_error(
     ],
 )
 def test_dpad_arrows_move_the_way_they_point(
-    page: Page, live_kiosk_server: LiveKioskServer, button: str, axis: str, sign: int
+    page: Page,
+    live_kiosk_server_with_moonraker: LiveKioskServer,
+    live_control_plane: LiveControlPlane,
+    button: str,
+    axis: str,
+    sign: int,
 ) -> None:
-    page.goto(live_kiosk_server.url)
+    page.goto(live_kiosk_server_with_moonraker.url)
     page.click('.tab-btn[data-page="move"]')
+    _push_position(live_control_plane, [0.0, 0.0, 0.0])  # enables jog (#282)
 
     with page.expect_request("**/move_rel") as request:
         page.click(button)
@@ -264,6 +281,7 @@ def test_location_dropdown_lists_locations_and_shows_rowcol_for_a_plate(
 ) -> None:
     page.goto(live_kiosk_server_with_plates.url)
     page.click('.tab-btn[data-page="move"]')
+    page.click('.move-view-btn[data-view="loc"]')  # issue #282
 
     expect(page.locator("#moveLocSelect option")).to_have_count(4)  # placeholder + 3
     expect(page.locator("#moveLocRowCol")).to_be_hidden()
@@ -280,6 +298,7 @@ def test_go_refuses_a_field_that_is_not_a_number(
     # as blank; Go must not treat it as "stay" and move the other axes.
     page.goto(live_kiosk_server.url)
     page.click('.tab-btn[data-page="move"]')
+    page.click('.move-view-btn[data-view="goto"]')  # issue #282
     page.fill("#moveYInput", "10")
     page.locator("#moveXInput").press_sequentially("1e")
 
