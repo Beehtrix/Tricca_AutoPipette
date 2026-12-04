@@ -1,0 +1,71 @@
+// Run: node scripts/sheets/test_dip_calc.js
+const assert = require('assert');
+const m = require('./NickConfigExport.gs');
+const pt = [['file_name', 'type', 'dip_func', 'well_diameter', 'well_depth', 'dip_btm'],
+  ['v4.json', 'singleton', 'cylinder', 16.6, 45, '']];
+const dr = [['drawer', 'stop_name', 'position_mm', 'is_pipetting_stop'], ['plate1', 'in', 50, 'yes']];
+const sl = [['slot', 'x', 'y', 'z', 'plate_file', 'rim_z'], ['s1', 10, 20, 5, 'v4.json', 70], ['s2', 10, 40, 5, 'v4.json', '']];
+const run = rows => m.buildLocations_('t', [['name', 'slot', 'start_ul', 'dip_top', 'dip_func', 'immersion_mm']].concat(rows), dr, pt, sl);
+
+let r = run([['A', 's1', 2000, '', '', ''], ['B', 's1', 'bottom', '', '', ''], ['G', 's1', 2000, '', '', 5]]);
+assert.deepStrictEqual(r.errors, []);
+const p = Object.fromEntries(JSON.parse(r.json).plates.map(x => [x.name, x]));
+assert.strictEqual(p.A.dip_top, 107.8);   // 115 - 2000/216.4 + 2
+assert.strictEqual(p.A.dip_btm, 114);     // 115 - 1
+assert.strictEqual(p.B.dip_top, 114);     // bottom: start at the floor
+assert.strictEqual(p.G.dip_top, 110.8);   // immersion override
+assert.ok(!('start_ul' in p.A) && !('rim_z' in p.A));
+assert.ok(run([['C', 's1', 100000, '', '', '']]).errors[0].includes('more than'));
+assert.ok(run([['D', 's2', 500, '', '', '']]).errors[0].includes('rim_z'));
+assert.ok(run([['E', 's1', 500, 3, '', '']]).errors[0].includes('must be blank'));
+console.log('ok');
+
+// ---- p1000 twins
+{
+  const drw = [['drawer', 'stop_name', 'position_mm', 'is_pipetting_stop'],
+    ['plate1', 'in', 50, 'yes'], ['plate1', 'col_a', 90, 'yes'], ['plate1', 'cover', 300, 'no']];
+  const slt = [['slot', 'x', 'y', 'z', 'drawer', 'stop', 'plate_file'],
+    ['bayslot', 100, 20, 0, 'plate1', 'col_a', 'v4.json'], ['front', 60, 50, 0, '', '', '']];
+  const run2 = rows => m.buildLocations_('t', [['name', 'slot', 'p1000']].concat(rows), drw, pt, slt);
+  const r2 = run2([['PITC', 'bayslot', 'YES'], ['TIPS', 'front', '']]);
+  assert.deepStrictEqual(r2.errors, []);
+  const o = JSON.parse(r2.json);
+  const names = o.plates.map(x => x.name);
+  assert.deepStrictEqual(names, ['PITC', 'PITC_p1000', 'TIPS']);
+  const tw = o.plates[1];
+  assert.strictEqual(tw.x, 63.3);               // 100 - 36.7
+  assert.strictEqual(tw.stop, 'col_a_p1000');
+  assert.strictEqual(o.drawers.plate1.stops.col_a_p1000, 126.7); // 90 + 36.7
+  assert.ok(o.drawers.plate1.pipetting.includes('col_a_p1000'));
+  assert.ok(!('p1000' in o.plates[0]));
+  // right-side drawer: twin stop moves the other way
+  const drw4 = [['drawer', 'stop_name', 'position_mm', 'is_pipetting_stop'], ['plate4', 'in', 100, 'yes']];
+  const slt4 = [['slot', 'x', 'y', 'z', 'drawer', 'stop', 'plate_file'], ['b4', 250, 20, 0, 'plate4', 'in', 'v4.json']];
+  const r4 = m.buildLocations_('t', [['name', 'slot', 'p1000'], ['X', 'b4', 'YES']], drw4, pt, slt4);
+  assert.deepStrictEqual(r4.errors, []);
+  assert.strictEqual(JSON.parse(r4.json).drawers.plate4.stops.in_p1000, 63.3);
+  assert.ok(run2([['TIPS', 'front', 'YES']]).errors[0].includes('needs a drawer'));
+  assert.ok(run2([['PITC', 'bayslot', 'YES'], ['PITC_p1000', 'bayslot', '']]).errors.length > 0);
+  console.log('ok twins');
+}
+
+// ---- measured large-pipette positions
+{
+  const drw = [['drawer', 'stop_name', 'position_mm', 'is_pipetting_stop', 'p1000_position_mm'],
+    ['plate1', 'in', 326, 'yes', 390], ['plate1', 'col_a', 340, 'yes', ''],
+    ['plate4', 'in', 407, 'yes', 378]];
+  const slt = [['slot', 'x', 'y', 'z', 'drawer', 'stop', 'plate_file'],
+    ['l_in', 100, 20, 0, 'plate1', 'in', 'v4.json'], ['l_col', 100, 20, 0, 'plate1', 'col_a', 'v4.json'],
+    ['r_in', 250, 20, 0, 'plate4', 'in', 'v4.json']];
+  const r = m.buildLocations_('t', [['name', 'slot', 'p1000'], ['A', 'l_in', 'YES'], ['B', 'l_col', 'YES'], ['C', 'r_in', 'YES']], drw, pt, slt);
+  assert.deepStrictEqual(r.errors, []);
+  const o = JSON.parse(r.json);
+  const byName = Object.fromEntries(o.plates.map(x => [x.name, x]));
+  assert.strictEqual(o.drawers.plate1.stops.in_p1000, 390);       // measured
+  assert.strictEqual(o.drawers.plate1.stops.col_a_p1000, 404);    // 340 + (390 - 326)
+  assert.strictEqual(o.drawers.plate4.stops.in_p1000, 378);
+  assert.strictEqual(byName.A_p1000.x, 36);                       // 100 - 64 (left: +p moves hole -x)
+  assert.strictEqual(byName.C_p1000.x, 221);                      // 250 + (-29) (right)
+  assert.ok(!('p1000' in o.drawers.plate1));
+  console.log('ok measured');
+}
