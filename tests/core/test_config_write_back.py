@@ -9,7 +9,9 @@ via monkeypatched `DefaultPaths` -- nothing here reads or writes the real
 from __future__ import annotations
 
 import json
+import os
 import shutil
+import stat
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -21,6 +23,7 @@ from tricca_autopipette.core.config_writer import (
     high_risk_bounds,
     set_config_value,
     set_config_values,
+    write_json_atomic,
 )
 from tricca_autopipette.core.location_manager import LocationManager
 from tricca_autopipette.core.pipette_constants import DefaultPaths
@@ -576,3 +579,28 @@ class TestSetConfigValues:
         assert syringe["calibration_volumes"] == [10.0, 90.0]
         assert syringe["calibration_mm"] == [6.4, 57.6]
         assert path.parent == roots.local / "pipettes"
+
+
+class TestWriteJsonAtomicMode:
+    """An operator edits these files by hand too, so a write must not narrow
+    them to mkstemp's 0600 (cb1 local-config access, 2026-12-04).
+    """
+
+    def test_an_existing_file_keeps_its_mode(self, tmp_path: Path) -> None:
+        target = tmp_path / "x.json"
+        target.write_text("{}\n")
+        target.chmod(0o664)
+
+        write_json_atomic(target, {"a": 1})
+
+        assert stat.S_IMODE(target.stat().st_mode) == 0o664
+
+    def test_a_new_file_follows_the_umask(self, tmp_path: Path) -> None:
+        target = tmp_path / "x.json"
+        old = os.umask(0o002)
+        try:
+            write_json_atomic(target, {"a": 1})
+        finally:
+            os.umask(old)
+
+        assert stat.S_IMODE(target.stat().st_mode) == 0o664
