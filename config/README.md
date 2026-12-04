@@ -374,7 +374,8 @@ drawer's travel, and tie a deck location to one:
   "drawers": {
     "plate2": {
       "stops": {"load": 350, "cover": 300, "work_a": 0, "work_b": 120},
-      "pipetting": ["work_a", "work_b"]
+      "pipetting": ["work_a", "work_b"],
+      "opens": "right"
     }
   },
   "plates": [
@@ -385,6 +386,10 @@ drawer's travel, and tie a deck location to one:
 
 - Drawer names are Klipper's plate names. Stops are mm. `pipetting` lists the
   stops the tip may descend at.
+- `opens` is `left` or `right`: the side the drawer opens toward (toward 0,
+  the load spot), as seen on the kiosk's Deck map, where X0 is the right
+  edge. The kiosk's plate arrows follow it. Without it (or with any other
+  value) the file still loads, with a warning, and the kiosk assumes `left`.
 - `drawers` loads like the rest of the file: additively, last load wins with a
   warning, all or nothing, and `save_locations` writes it back as written.
 - Once tapd has read Klipper, it checks every drawer:
