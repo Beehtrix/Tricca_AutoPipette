@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import stat
 import tempfile
 from pathlib import Path
 from typing import Any, cast, get_args, get_origin
@@ -512,7 +513,9 @@ def write_json_atomic(path: Path, data: object) -> None:
 
     A crash mid-write leaves either the old file or the new one, never a
     truncated mix. A symlinked `path` (e.g. ``system/active.json``) is written
-    through to its target rather than replaced by a regular file.
+    through to its target rather than replaced by a regular file. The file
+    keeps its mode (a new one gets the umask's), not ``mkstemp``'s 0600, so
+    an operator who can edit it by hand still can afterwards.
 
     Args:
         path: Destination file. Its parent directory is created if missing.
@@ -528,8 +531,15 @@ def write_json_atomic(path: Path, data: object) -> None:
     """
     path = path.resolve()
     path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        mode = stat.S_IMODE(path.stat().st_mode)
+    except FileNotFoundError:
+        umask = os.umask(0)
+        os.umask(umask)
+        mode = 0o666 & ~umask
     fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
     try:
+        os.fchmod(fd, mode)
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)
             f.write("\n")
