@@ -49,6 +49,20 @@ def _open_move(page: Page, server: LiveKioskServer) -> None:
     page.click('.tab-btn[data-page="move"]')
 
 
+def _open_move_homed(
+    page: Page, server: LiveKioskServer, plane: LiveControlPlane
+) -> None:
+    """Open Move with Klipper reporting xyz homed, which enables the jog
+    buttons (issue #282); tapd's own homed state is whatever the test set.
+    """
+    _open_move(page, server)
+    assert isinstance(plane.service.client, FakeWebSocketClient)
+    plane.service.client.trigger_notification(
+        "notify_status_update",
+        [{"toolhead": {"position": [0.0, 0.0, 0.0, 0.0], "homed_axes": "xyz"}}, 1.0],
+    )
+
+
 def test_column_hidden_without_plates(
     page: Page, live_kiosk_server: LiveKioskServer
 ) -> None:
@@ -80,13 +94,13 @@ def test_selector_lists_plates_and_remembers_the_choice(
 @pytest.mark.parametrize(("button", "sign"), [(".plate-out", -1), (".plate-in", 1)])
 def test_top_arrow_jogs_out_and_bottom_in_by_the_shared_step(
     page: Page,
-    live_kiosk_server: LiveKioskServer,
+    live_kiosk_server_with_moonraker: LiveKioskServer,
     live_control_plane: LiveControlPlane,
     button: str,
     sign: int,
 ) -> None:
     _with_plates(live_control_plane)
-    _open_move(page, live_kiosk_server)
+    _open_move_homed(page, live_kiosk_server_with_moonraker, live_control_plane)
     page.click('.plate-sel-btn[data-plate="plate2"]')
     page.click('.step-btn[data-step="10"]')
 
@@ -101,10 +115,12 @@ def test_top_arrow_jogs_out_and_bottom_in_by_the_shared_step(
 
 
 def test_a_refused_jog_shows_the_daemons_reason(
-    page: Page, live_kiosk_server: LiveKioskServer, live_control_plane: LiveControlPlane
+    page: Page,
+    live_kiosk_server_with_moonraker: LiveKioskServer,
+    live_control_plane: LiveControlPlane,
 ) -> None:
     _with_plates(live_control_plane, homed=False)
-    _open_move(page, live_kiosk_server)
+    _open_move_homed(page, live_kiosk_server_with_moonraker, live_control_plane)
 
     page.click(".plate-in")
 
@@ -114,10 +130,12 @@ def test_a_refused_jog_shows_the_daemons_reason(
 
 
 def test_plates_out_button(
-    page: Page, live_kiosk_server: LiveKioskServer, live_control_plane: LiveControlPlane
+    page: Page,
+    live_kiosk_server_with_moonraker: LiveKioskServer,
+    live_control_plane: LiveControlPlane,
 ) -> None:
     _with_plates(live_control_plane)
-    _open_move(page, live_kiosk_server)
+    _open_move_homed(page, live_kiosk_server_with_moonraker, live_control_plane)
 
     with page.expect_request("**/plates_out"):
         page.click("#platesOutBtn")

@@ -129,7 +129,8 @@ def test_primary_actions_are_large(
         >= PRIMARY_PX - 0.5
     )
     page.click('.tab-btn[data-page="move"]')
-    for selector in ("#moveAbsGoBtn", "#moveLocGoBtn"):
+    for view, selector in (("goto", "#moveAbsGoBtn"), ("loc", "#moveLocGoBtn")):
+        page.click(f'.move-view-btn[data-view="{view}"]')  # issue #282
         assert (
             page.eval_on_selector(selector, "el => el.getBoundingClientRect().height")
             >= PRIMARY_PX - 0.5

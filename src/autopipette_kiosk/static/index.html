@@ -190,7 +190,14 @@ STOP<span class="stop-sub">unavailable</span>
         <svg class="icon" aria-hidden="true"><use href="#i-warn"/></svg> Not homed — moves will be rejected until homing completes.
       </div>
 
-      <div class="move-columns">
+      <!-- One sub-view at a time on the touch screen (issue #282); desktop shows all three -->
+      <div class="move-views" id="moveViews">
+        <button class="btn btn-toggle move-view-btn active" data-view="jog">Jog</button>
+        <button class="btn btn-toggle move-view-btn" data-view="goto">Go to</button>
+        <button class="btn btn-toggle move-view-btn" data-view="loc">Location</button>
+      </div>
+
+      <div class="move-columns" id="moveColumns" data-view="jog">
         <div class="card move-panel" id="movePanelJog">
           <div class="panel-header">Jog</div>
           <div class="step-selector" id="stepSelector">
@@ -213,8 +220,10 @@ STOP<span class="stop-sub">unavailable</span>
             <!-- Plate drawer jog (issue #215); hidden with no plates configured -->
             <div class="dpad-plate" id="movePlateCol" hidden>
               <div class="plate-selector" id="plateSelector"></div>
-              <button class="btn btn-secondary plate-jog-btn plate-out" data-dir="-1" title="Plate out (toward 0, the load spot)"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></button>
-              <button class="btn btn-secondary plate-jog-btn plate-in" data-dir="1" title="Plate in"><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
+              <div class="plate-jog">
+                <button class="btn btn-secondary plate-jog-btn plate-out" data-dir="-1" title="Plate out (toward 0, the load spot)"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></button>
+                <button class="btn btn-secondary plate-jog-btn plate-in" data-dir="1" title="Plate in"><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
+              </div>
               <div class="plate-readout">
                 <div><span id="platePosLive">--</span> mm</div>
                 <div id="plateStopLive"></div>

@@ -599,6 +599,26 @@ html.disconnected #statusPill { opacity: 0.5; filter: grayscale(1); }
 
 /* ── Move page ──────────────────────────────────────────────────────────── */
 .move-columns { display: flex; flex-direction: column; gap: var(--gap); }
+/* Sub-views (issue #282): the switch picks which panel shows. */
+.move-views { display: flex; gap: 6px; }
+.move-views .btn { flex: 1; }
+.move-columns[data-view="jog"]  .move-panel:not(#movePanelJog),
+.move-columns[data-view="goto"] .move-panel:not(#movePanelAbs),
+.move-columns[data-view="loc"]  .move-panel:not(#movePanelLoc) { display: none; }
+/* The switch names the view, and the step sizes stack beside the D-pad,
+   so jog, Z, plates and the feedback line fit the 480 px screen. */
+.move-panel > .panel-header { display: none; }
+#movePanelJog { display: grid; grid-template-columns: auto 1fr; align-items: center; }
+#movePanelJog .step-selector { flex-direction: column; }
+#movePanelJog .move-feedback { grid-column: 1 / -1; }
+/* Plates: selector, readout and Plates out in one column, the jog buttons
+   beside them, so the column is no taller than the D-pad. */
+#movePlateCol { display: grid; grid-template-columns: auto auto; grid-template-areas: "sel jog" "read jog" "out jog"; align-items: center; justify-items: center; column-gap: 12px; }
+#movePlateCol[hidden] { display: none; }
+#movePlateCol .plate-selector { grid-area: sel; }
+#movePlateCol .plate-jog { grid-area: jog; display: flex; flex-direction: column; gap: 6px; }
+#movePlateCol .plate-readout { grid-area: read; flex-direction: row; gap: 8px; }
+#movePlateCol .plates-out-btn { grid-area: out; }
 .move-panel.disabled { opacity: 0.5; pointer-events: none; }
 
 .step-selector { display: flex; gap: 6px; }
