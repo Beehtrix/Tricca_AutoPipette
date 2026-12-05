@@ -613,10 +613,12 @@ html.disconnected #statusPill { opacity: 0.5; filter: grayscale(1); }
 #movePanelJog .move-feedback { grid-column: 1 / -1; }
 /* Plates: selector, readout and Plates out in one column, the jog buttons
    beside them, so the column is no taller than the D-pad. */
-#movePlateCol { display: grid; grid-template-columns: auto auto; grid-template-areas: "sel jog" "read jog" "out jog"; align-items: center; justify-items: center; column-gap: 12px; }
+#movePlateCol { display: grid; grid-template-columns: auto auto; grid-template-areas: "sel jog" "read jog" "hint jog" "out jog"; align-items: center; justify-items: center; column-gap: 12px; }
+#movePlateCol .plate-dir-hint { grid-area: hint; font-size: var(--text-sm); color: var(--warn-text); }
+#movePlateCol .plate-dir-hint[hidden] { display: none; }
 #movePlateCol[hidden] { display: none; }
 #movePlateCol .plate-selector { grid-area: sel; }
-#movePlateCol .plate-jog { grid-area: jog; display: flex; flex-direction: column; gap: 6px; }
+#movePlateCol .plate-jog { grid-area: jog; display: flex; gap: 6px; }
 #movePlateCol .plate-readout { grid-area: read; flex-direction: row; gap: 8px; }
 #movePlateCol .plates-out-btn { grid-area: out; }
 .move-panel.disabled { opacity: 0.5; pointer-events: none; }
@@ -657,6 +659,13 @@ html.disconnected #statusPill { opacity: 0.5; filter: grayscale(1); }
 .plate-readout { font-size: var(--text-sm); color: var(--muted); text-align: center; display: flex; flex-direction: column; }
 
 .coord-fields { display: flex; gap: 10px; }
+.plate-fields { flex-wrap: wrap; }
+.plate-fields[hidden] { display: none; }
+.plate-fields .coord-field { min-width: 90px; }
+/* The live position is each field's grey placeholder already; the line
+   under it would push Go to's feedback off the 480 px screen. */
+.coord-live { display: none; }
+#movePanelAbs { gap: 8px; }
 .coord-field { flex: 1; display: flex; flex-direction: column; gap: 4px; }
 .coord-input { font-family: var(--mono); font-weight: 700; }
 .coord-live { font-size: var(--text-sm); color: var(--muted); font-family: var(--mono); }

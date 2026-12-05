@@ -440,6 +440,8 @@ class TestPlatesStatus:
                     "position": 200.0,
                     "stop": None,
                     "tip_safe": False,
+                    "position_min": 0.0,
+                    "position_max": 350.0,
                     "opens": None,
                     "stops": {},
                 },
@@ -450,6 +452,8 @@ class TestPlatesStatus:
                     "position": 120.05,
                     "stop": "work_b",
                     "tip_safe": True,
+                    "position_min": 0.0,
+                    "position_max": 350.0,
                     "opens": "right",
                     "stops": {
                         "work_a": 0.0,
@@ -460,6 +464,17 @@ class TestPlatesStatus:
                 },
             ]
         }
+
+    def test_reports_each_plates_travel(self, svc: AutoPipetteService) -> None:
+        # Issue #308: the kiosk checks a typed plate target against these
+        # before sending anything.
+        data = svc.plates().data
+        assert data is not None
+
+        assert [(p["position_min"], p["position_max"]) for p in data["plates"]] == [
+            (0.0, 350.0),
+            (0.0, 350.0),
+        ]
 
     @pytest.mark.parametrize(("pos", "stop"), [(0.0, "out"), (350.0, "in")])
     def test_ends_of_travel_read_out_and_in_without_a_named_stop(

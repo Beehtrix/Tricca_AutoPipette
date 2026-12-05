@@ -151,6 +151,7 @@ html.desktop-mode .move-views { display: none; }
 html.desktop-mode .move-columns .move-panel { display: flex; }
 html.desktop-mode .move-panel > .panel-header { display: block; }
 html.desktop-mode #movePanelJog .step-selector { flex-direction: row; }
+html.desktop-mode .coord-live { display: block; }
 
 html.desktop-mode .move-columns {
   display: grid;

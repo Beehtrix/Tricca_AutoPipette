@@ -139,9 +139,27 @@
   });
 
   // ── plate drawer jog (issue #215) ──────────────────────────────────────
-  // 0 is "in": the top arrow jogs in (a negative offset), the bottom out.
+  // 0 is "out", the load spot. The arrows point the way the drawer moves on
+  // the Deck map, from its `opens` (issue #308): a drawer that opens left
+  // goes out (toward 0, a negative offset) with the left arrow. With no
+  // `opens` the arrows act as if it opens left, and a hint says so.
   function selected() {
     return plates.find(p => p.name === selectedPlate);
+  }
+
+  const OUT_TITLE = 'Plate out (toward 0, the load spot)';
+  const IN_TITLE = 'Plate in (into the machine)';
+
+  function renderPlateArrows() {
+    const plate = selected();
+    const opensLeft = !plate || plate.opens !== 'right';
+    const left = document.querySelector('.plate-left');
+    const right = document.querySelector('.plate-right');
+    left.dataset.dir = opensLeft ? '-1' : '1';
+    right.dataset.dir = opensLeft ? '1' : '-1';
+    left.title = opensLeft ? OUT_TITLE : IN_TITLE;
+    right.title = opensLeft ? IN_TITLE : OUT_TITLE;
+    document.getElementById('plateDirHint').hidden = !plate || !!plate.opens;
   }
 
   function renderPlateReadout(position, homed) {
@@ -155,6 +173,7 @@
 
   // Live position/homed from the /ws/status push (gcode_move/_PLATE_STATE).
   function renderPlateLive(axes) {
+    if (axes) renderPlatePlaceholders(axes);
     const plate = selected();
     if (!plate || !axes) return;
     const position = (axes.positions || {})[plate.letter];
@@ -177,6 +196,7 @@
     }));
     const plate = selected();
     if (plate) renderPlateReadout(plate.position, plate.homed);
+    renderPlateArrows();
   }
 
   async function loadPlates() {
@@ -189,6 +209,8 @@
       plates = [];
     }
     col.hidden = plates.length === 0;
+    renderPlateFields();
+    renderStopOptions();
     if (!plates.some(p => p.name === selectedPlate)) {
       const saved = rememberedPlate();
       selectedPlate = plates.some(p => p.name === saved) ? saved
@@ -227,6 +249,83 @@
   const coordInputs = { x: 'moveXInput', y: 'moveYInput', z: 'moveZInput' };
   const goBtn = document.getElementById('moveAbsGoBtn');
 
+  // One field per plate (issue #308), rebuilt only when the plates change,
+  // so a typed value survives a refetch. Live position as the placeholder,
+  // like X/Y/Z; a push never writes into a field.
+  function renderPlateFields() {
+    const box = document.getElementById('movePlateFields');
+    const names = plates.map(p => p.name).join(',');
+    box.hidden = plates.length === 0;
+    if (box.dataset.plates !== names) {
+      box.dataset.plates = names;
+      box.replaceChildren(...plates.map(p => {
+        const field = document.createElement('div');
+        field.className = 'coord-field';
+        const label = document.createElement('label');
+        label.textContent = p.name;
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.inputMode = 'decimal';
+        input.step = 'any';
+        input.className = 'input coord-input plate-input';
+        input.dataset.plate = p.name;
+        input.id = `movePlate-${p.name}`;
+        label.htmlFor = input.id;
+        input.addEventListener('input', renderGo);
+        field.append(label, input);
+        return field;
+      }));
+    }
+    plates.forEach(p => setPlatePlaceholder(p.name, p.homed ? p.position : null));
+    renderGo();
+  }
+
+  function setPlatePlaceholder(name, position) {
+    const input = document.querySelector(`#movePlateFields input[data-plate="${CSS.escape(name)}"]`);
+    if (input) input.placeholder = typeof position === 'number' ? position.toFixed(2) : '--';
+  }
+
+  function renderPlatePlaceholders(axes) {
+    plates.forEach(p => {
+      const position = (axes.positions || {})[p.letter];
+      const homed = (axes.homed || {})[p.name];
+      if (position === undefined && homed === undefined) return;
+      const isHomed = homed === undefined ? p.homed : homed;
+      setPlatePlaceholder(p.name, isHomed ? (position === undefined ? p.position : position) : null);
+    });
+  }
+
+  function plateInputs() {
+    return [...document.querySelectorAll('#movePlateFields input[data-plate]')];
+  }
+
+  // [{name, value}] for every plate field holding a finite number, in
+  // plate order.
+  function typedPlates() {
+    return plateInputs()
+      .map(input => ({ name: input.dataset.plate, value: parseFloat(input.value) }))
+      .filter(t => Number.isFinite(t.value));
+  }
+
+  // Why Go can't run for the plates, or null: a field that isn't a number,
+  // or a target outside the plate's travel (checked before anything is
+  // sent; tapd checks again).
+  function plateProblem() {
+    for (const input of plateInputs()) {
+      const name = input.dataset.plate;
+      if (input.validity.badInput) return `${name} is not a number`;
+      const value = parseFloat(input.value);
+      if (!Number.isFinite(value)) continue;
+      const plate = plates.find(p => p.name === name);
+      if (!plate || typeof plate.position_max !== 'number') continue;
+      const min = Math.max(0, plate.position_min || 0);
+      if (value < min || value > plate.position_max) {
+        return `${name} must be ${min} to ${plate.position_max}`;
+      }
+    }
+    return null;
+  }
+
   // {axis: mm} for every field holding a finite number.
   function typedTarget() {
     const target = {};
@@ -247,18 +346,22 @@
   function renderGo() {
     const target = typedTarget();
     const axes = Object.keys(coordInputs);
+    const plateTargets = typedPlates();
     const bad = unreadableAxis();
-    goBtn.disabled = !!bad || !axes.some(axis => axis in target);
-    goBtn.textContent = bad
-      ? `Go: ${bad.toUpperCase()} is not a number`
-      : goBtn.disabled
-      ? 'Go: type a target'
-      : 'Go to ' + axes.map(axis =>
-        `${axis.toUpperCase()} ${axis in target ? target[axis] : 'stay'}`).join(' · ');
+    const problem = bad ? `${bad.toUpperCase()} is not a number` : plateProblem();
+    const anyAxis = axes.some(axis => axis in target);
+    goBtn.disabled = !!problem || (!anyAxis && !plateTargets.length);
+    const parts = anyAxis ? axes.map(axis =>
+      `${axis.toUpperCase()} ${axis in target ? target[axis] : 'stay'}`) : [];
+    plateTargets.forEach(t => parts.push(`${t.name} ${t.value}`));
+    goBtn.textContent = problem
+      ? `Go: ${problem}`
+      : goBtn.disabled ? 'Go: type a target' : 'Go to ' + parts.join(' · ');
   }
 
   function clearCoords() {
     Object.values(coordInputs).forEach(id => { document.getElementById(id).value = ''; });
+    plateInputs().forEach(input => { input.value = ''; });
     renderGo();
   }
 
@@ -268,32 +371,55 @@
   document.getElementById('moveAbsClearBtn').addEventListener('click', clearCoords);
   renderGo();
 
+  // Plates first, in plate order (each raises the tip to z_safe), then the
+  // XYZ move, so the tip ends where it was asked; the first refusal stops
+  // the rest and keeps every field (issue #308).
   goBtn.addEventListener('click', async () => {
     if (running) return;
-    const ok = await postMove('/move', typedTarget(), document.getElementById('moveAbsFeedback'));
-    if (ok) clearCoords();
+    const feedback = document.getElementById('moveAbsFeedback');
+    const plateTargets = typedPlates();
+    const target = typedTarget();
+    for (const t of plateTargets) {
+      const ok = await postMove('/plate_move', { plate: t.name, target: String(t.value) }, feedback);
+      if (!ok) {
+        feedback.textContent = `${t.name}: ${feedback.textContent}`;
+        loadPlates();
+        return;
+      }
+    }
+    if (plateTargets.length) loadPlates();
+    if (Object.keys(target).length && !(await postMove('/move', target, feedback))) return;
+    clearCoords();
   });
 
   // ── named-location move ─────────────────────────────────────────────────
+  // A failed or empty location list still keeps the drawer stops (a rig
+  // may have drawers before any deck locations), and whatever was picked
+  // stays picked if it's still listed.
   async function loadLocations() {
     const select = document.getElementById('moveLocSelect');
+    const current = select.value;
+    let placeholder = 'Select a location…';
+    let locations = [];
     try {
       const res = await fetch('/locations');
       const result = await res.json();
-      if (!res.ok || !result.ok) {
-        select.replaceChildren(new Option(result.message || result.detail || 'Failed to load locations', ''));
-        return;
+      if (res.ok && result.ok) {
+        locations = (result.data && result.data.locations) || [];
+      } else {
+        placeholder = result.message || result.detail || 'Failed to load locations';
       }
-      const locations = (result.data && result.data.locations) || [];
-      locationsByName = {};
-      locations.forEach(loc => { locationsByName[loc.name] = loc; });
-      select.replaceChildren(new Option('Select a location…', ''),
-        ...locations.map(loc => new Option(loc.name, loc.name)));
-      renderWells(null);
-      renderLocGo();
     } catch (e) {
-      select.replaceChildren(new Option('Failed to load locations', ''));
+      placeholder = 'Failed to load locations';
     }
+    locationsByName = {};
+    locations.forEach(loc => { locationsByName[loc.name] = loc; });
+    select.replaceChildren(new Option(placeholder, ''),
+      ...locations.map(loc => new Option(loc.name, loc.name)));
+    renderStopOptions();
+    if ([...select.options].some(o => o.value === current)) select.value = current;
+    renderWells(locationsByName[select.value]);
+    renderLocGo();
   }
 
   // A plate's wells are picked on a grid, the Tips page's cells, A1 by
@@ -306,11 +432,41 @@
     return String.fromCharCode(65 + row) + (col + 1);
   }
 
+  // A drawer stop in the dropdown (issue #308): value "stop:<plate>:<stop>".
+  function pickedStop() {
+    const value = document.getElementById('moveLocSelect').value;
+    if (!value.startsWith('stop:')) return null;
+    const [, plate, ...stop] = value.split(':');
+    return { plate, stop: stop.join(':') };
+  }
+
   function renderLocGo() {
     const name = document.getElementById('moveLocSelect').value;
+    const stop = pickedStop();
     locGoBtn.disabled = !name;
     locGoBtn.textContent = !name ? 'Go: pick a location'
+      : stop ? `Go to ${stop.plate} ${stop.stop}`
       : pickedWell ? `Go to ${name} ${pickedWell}` : `Go to ${name}`;
+  }
+
+  // One group per plate with a drawer, after the named locations; the
+  // selection survives the refetch after each plate move.
+  function renderStopOptions() {
+    const select = document.getElementById('moveLocSelect');
+    const current = select.value;
+    select.querySelectorAll('optgroup.drawer-stops').forEach(g => g.remove());
+    plates.forEach(p => {
+      const stops = Object.entries(p.stops || {});
+      if (!stops.length) return;
+      const group = document.createElement('optgroup');
+      group.className = 'drawer-stops';
+      group.label = p.name;
+      stops.forEach(([stop, mm]) =>
+        group.appendChild(new Option(`${p.name} · ${stop} (${mm} mm)`, `stop:${p.name}:${stop}`)));
+      select.appendChild(group);
+    });
+    if ([...select.options].some(o => o.value === current)) select.value = current;
+    renderLocGo();
   }
 
   function renderWells(loc) {
@@ -345,10 +501,17 @@
   });
   renderLocGo();
 
-  locGoBtn.addEventListener('click', () => {
+  locGoBtn.addEventListener('click', async () => {
     if (running) return;
     const name = document.getElementById('moveLocSelect').value;
     if (!name) return;
+    const stop = pickedStop();
+    if (stop) {
+      await postMove('/plate_move', { plate: stop.plate, target: stop.stop },
+        document.getElementById('moveLocFeedback'));
+      loadPlates();
+      return;
+    }
     const body = { name_loc: name };
     if (pickedWell) body.well = pickedWell;
     postMove('/move_loc', body, document.getElementById('moveLocFeedback'));
