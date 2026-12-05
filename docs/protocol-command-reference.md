@@ -61,17 +61,19 @@ Options:
 ### `move_loc`
 
 ```
-Usage: move_loc [-h] [--row ROW] [--col COL] name_loc
+Usage: move_loc [-h] [--row ROW] [--col COL] [--well WELL] name_loc
 
 Move to a named location.
 
 Positional Arguments:
-  name_loc    Location name
+  name_loc     Location name
 
 Options:
-  -h, --help  show this help message and exit
-  --row ROW   Row index (for plate locations)
-  --col COL   Column index (for plate locations)
+  -h, --help   show this help message and exit
+  --row ROW    Row index (for plate locations)
+  --col COL    Column index (for plate locations)
+  --well WELL  Well name, e.g. A1 (for plate locations; instead of
+               --row/--col)
 ```
 
 ### `move_rel`

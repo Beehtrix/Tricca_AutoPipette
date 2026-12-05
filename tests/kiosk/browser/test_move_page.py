@@ -276,19 +276,41 @@ def test_dpad_arrows_move_the_way_they_point(
     assert all(body[other] == 0 for other in "xyz" if other != axis)
 
 
-def test_location_dropdown_lists_locations_and_shows_rowcol_for_a_plate(
+def test_location_dropdown_lists_locations_and_shows_a_well_grid_for_a_plate(
     page: Page, live_kiosk_server_with_plates: LiveKioskServer
+) -> None:
+    # Issue #292: a plate's wells are picked on a grid, A1 by default.
+    page.goto(live_kiosk_server_with_plates.url)
+    page.click('.tab-btn[data-page="move"]')
+    page.click('.move-view-btn[data-view="loc"]')
+
+    expect(page.locator("#moveLocSelect option")).to_have_count(4)  # placeholder + 3
+    expect(page.locator("#moveLocWells")).to_be_hidden()
+
+    page.select_option("#moveLocSelect", "plate_a")
+
+    cells = page.locator("#moveLocWells .tip-cell")
+    expect(cells).to_have_count(4)  # 1x4
+    expect(cells.nth(0)).to_have_attribute("title", "A1")
+    expect(cells.nth(0)).to_have_class(re.compile(r"\bselected\b"))
+    expect(page.locator("#moveLocGoBtn")).to_have_text("Go to plate_a A1")
+
+
+def test_location_go_sends_the_picked_well(
+    page: Page,
+    live_kiosk_server_with_plates: LiveKioskServer,
 ) -> None:
     page.goto(live_kiosk_server_with_plates.url)
     page.click('.tab-btn[data-page="move"]')
-    page.click('.move-view-btn[data-view="loc"]')  # issue #282
+    page.click('.move-view-btn[data-view="loc"]')
+    page.select_option("#moveLocSelect", "plate_a")
 
-    expect(page.locator("#moveLocSelect option")).to_have_count(4)  # placeholder + 3
-    expect(page.locator("#moveLocRowCol")).to_be_hidden()
+    page.click('#moveLocWells .tip-cell[title="A3"]')
+    expect(page.locator("#moveLocGoBtn")).to_have_text("Go to plate_a A3")
+    with page.expect_request("**/move_loc") as request:
+        page.click("#moveLocGoBtn")
 
-    page.select_option("#moveLocSelect", "tipbox")
-
-    expect(page.locator("#moveLocRowCol")).to_be_visible()
+    assert request.value.post_data_json == {"name_loc": "plate_a", "well": "A3"}
 
 
 def test_go_refuses_a_field_that_is_not_a_number(

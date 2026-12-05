@@ -143,11 +143,14 @@ class MoveLocArgs:
         name_loc: Name of the location to move to.
         row: Optional row index for plate locations.
         col: Optional column index for plate locations.
+        well: Optional well name (``A1``) for plate locations, instead of
+            row/col (issue #292).
     """
 
     name_loc: str
     row: int | None
     col: int | None
+    well: str | None = None
 
 
 @dataclass
@@ -681,6 +684,12 @@ class TAPCmdParsers:
     )
     parser_move_loc.add_argument(
         "--col", default=None, type=int, help="Column index (for plate locations)"
+    )
+    parser_move_loc.add_argument(
+        "--well",
+        default=None,
+        type=str,
+        help="Well name, e.g. A1 (for plate locations; instead of --row/--col)",
     )
 
     parser_move_rel: Cmd2ArgumentParser = Cmd2ArgumentParser(

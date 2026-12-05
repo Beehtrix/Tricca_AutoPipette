@@ -289,29 +289,68 @@
       locations.forEach(loc => { locationsByName[loc.name] = loc; });
       select.replaceChildren(new Option('Select a location…', ''),
         ...locations.map(loc => new Option(loc.name, loc.name)));
+      renderWells(null);
+      renderLocGo();
     } catch (e) {
       select.replaceChildren(new Option('Failed to load locations', ''));
     }
   }
 
-  document.getElementById('moveLocSelect').addEventListener('change', e => {
-    const loc = locationsByName[e.target.value];
-    const rowCol = document.getElementById('moveLocRowCol');
-    // A plain named coordinate has no row/col to pick -- only a plate
-    // location does (issue #86).
-    rowCol.classList.toggle('visible', !!loc && loc.type !== 'Coordinate');
-  });
+  // A plate's wells are picked on a grid, the Tips page's cells, A1 by
+  // default (issue #292): no typing and no zero-based row/col.
+  let pickedWell = null;
+  const locGoBtn = document.getElementById('moveLocGoBtn');
 
-  document.getElementById('moveLocGoBtn').addEventListener('click', () => {
+  // Mirrors tips.js's wellId (core/traversal.py's rc_to_well_id).
+  function wellId(row, col) {
+    return String.fromCharCode(65 + row) + (col + 1);
+  }
+
+  function renderLocGo() {
+    const name = document.getElementById('moveLocSelect').value;
+    locGoBtn.disabled = !name;
+    locGoBtn.textContent = !name ? 'Go: pick a location'
+      : pickedWell ? `Go to ${name} ${pickedWell}` : `Go to ${name}`;
+  }
+
+  function renderWells(loc) {
+    const grid = document.getElementById('moveLocWells');
+    const isPlate = !!loc && Number.isInteger(loc.num_row) && Number.isInteger(loc.num_col);
+    grid.hidden = !isPlate;
+    pickedWell = isPlate ? 'A1' : null;
+    grid.replaceChildren();
+    if (!isPlate) return;
+    grid.style.gridTemplateColumns = `repeat(${loc.num_col}, 28px)`;
+    grid.style.gridTemplateRows = `repeat(${loc.num_row}, 28px)`;
+    for (let row = 0; row < loc.num_row; row++) {
+      for (let col = 0; col < loc.num_col; col++) {
+        const cell = document.createElement('div');
+        cell.className = 'tip-cell';
+        cell.title = wellId(row, col);
+        cell.classList.toggle('selected', cell.title === pickedWell);
+        cell.addEventListener('click', () => {
+          pickedWell = cell.title;
+          grid.querySelectorAll('.tip-cell').forEach(c =>
+            c.classList.toggle('selected', c === cell));
+          renderLocGo();
+        });
+        grid.appendChild(cell);
+      }
+    }
+  }
+
+  document.getElementById('moveLocSelect').addEventListener('change', e => {
+    renderWells(locationsByName[e.target.value]);
+    renderLocGo();
+  });
+  renderLocGo();
+
+  locGoBtn.addEventListener('click', () => {
     if (running) return;
     const name = document.getElementById('moveLocSelect').value;
     if (!name) return;
-    const loc = locationsByName[name];
-    const body = { name_loc: name, row: null, col: null };
-    if (loc && loc.type !== 'Coordinate') {
-      body.row = parseInt(document.getElementById('moveLocRow').value, 10) || 0;
-      body.col = parseInt(document.getElementById('moveLocCol').value, 10) || 0;
-    }
+    const body = { name_loc: name };
+    if (pickedWell) body.well = pickedWell;
     postMove('/move_loc', body, document.getElementById('moveLocFeedback'));
   });
 

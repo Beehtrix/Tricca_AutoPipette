@@ -55,7 +55,7 @@ move_loc example_source
 - `move x y z` is an absolute move in millimetres. `-` leaves an axis
   where it is (`move 222 - -` moves only X); `move - - -` is an error and
   aborts the run.
-- `move_loc <name>` moves to a named location instead of bare coordinates.
+- `move_loc <name>` moves to a named location instead of bare coordinates. For a plate, `--well B3` picks a well by name (or `--row`/`--col`, zero-based).
   For a plate, omitting `--row`/`--col` moves to its *next* well in
   traversal order (the same cursor `pipette`/`aspirate` advance) rather
   than a fixed position.

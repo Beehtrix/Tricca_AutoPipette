@@ -202,6 +202,7 @@ class MoveLocRequest(BaseModel):
     name_loc: str
     row: int | None = None
     col: int | None = None
+    well: str | None = None
 
 
 class MoveRelRequest(BaseModel):
@@ -667,7 +668,8 @@ async def move_loc(req: MoveLocRequest) -> MoveResult:
         HTTPException: 503 if the control daemon isn't connected, 409 if
             not homed, 404 if `req.name_loc` is not a defined location, 400
             if only one of `req.row`/`req.col` is given for a plate
-            location, or 500 for any other dispatch failure.
+            location or `req.well` isn't a well of it, or 500 for any other
+            dispatch failure.
     """  # ruff: ignore[docstring-missing-exception]
     if _control_client is None:
         raise HTTPException(status_code=503, detail="Control daemon not connected")
@@ -676,7 +678,9 @@ async def move_loc(req: MoveLocRequest) -> MoveResult:
         response = await asyncio.to_thread(
             _control_client.send_jsonrpc,
             _control_requests.move_loc(
-                MoveLocArgs(name_loc=req.name_loc, row=req.row, col=req.col)
+                MoveLocArgs(
+                    name_loc=req.name_loc, row=req.row, col=req.col, well=req.well
+                )
             ),
         )
     except JsonRpcError as exc:

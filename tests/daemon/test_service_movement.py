@@ -20,6 +20,8 @@ from tricca_autopipette.commands.tap_cmd_parsers import (
     MoveArgs,
     MoveLocArgs,
     MoveRelArgs,
+    TAPCmdParsers,
+    args_from_namespace,
 )
 from tricca_autopipette.core.coordinate import Coordinate
 from tricca_autopipette.core.gcode_commands import GCode
@@ -168,6 +170,77 @@ class TestMoveLoc:
 
         assert result.ok is True
         assert "bench" in result.message
+
+
+class TestMoveLocWell:
+    """Issue #292: a plate well by name (``A1``), as ``--splits`` takes it."""
+
+    def _homed(self, service: AutoPipetteService) -> AutoPipetteService:
+        assert isinstance(service.moonraker_state, FakeMoonrakerState)
+        service.moonraker_state.set_homed(True)
+        return service
+
+    def test_a_well_name_moves_where_row_and_col_do(
+        self, service_with_plates: AutoPipetteService
+    ) -> None:
+        service = self._homed(service_with_plates)
+
+        by_rc = service.move_loc(MoveLocArgs(name_loc="plate_a", row=0, col=2))
+        by_well = service.move_loc(
+            MoveLocArgs(name_loc="plate_a", row=None, col=None, well="a3")
+        )
+
+        assert by_well.ok
+        assert by_well.message == by_rc.message
+
+    def test_a_well_outside_the_plate_is_refused(
+        self, service_with_plates: AutoPipetteService
+    ) -> None:
+        service = self._homed(service_with_plates)
+
+        with pytest.raises(ValueError, match="A5"):
+            service.move_loc(
+                MoveLocArgs(name_loc="plate_a", row=None, col=None, well="A5")
+            )
+
+    def test_a_well_with_row_or_col_is_refused(
+        self, service_with_plates: AutoPipetteService
+    ) -> None:
+        service = self._homed(service_with_plates)
+
+        with pytest.raises(ValueError, match="well"):
+            service.move_loc(
+                MoveLocArgs(name_loc="plate_a", row=0, col=None, well="A1")
+            )
+
+    def test_a_well_on_a_coordinate_is_refused(
+        self, service: AutoPipetteService
+    ) -> None:
+        service = self._homed(service)
+        service._autopipette.location_manager.set_coordinate(
+            "bench", Coordinate(x=1.0, y=2.0, z=3.0)
+        )
+
+        with pytest.raises(ValueError, match="bench"):
+            service.move_loc(
+                MoveLocArgs(name_loc="bench", row=None, col=None, well="A1")
+            )
+
+    def test_tap_takes_a_well_option(self) -> None:
+        ns = TAPCmdParsers.parser_move_loc.parse_args(["plate_a", "--well", "B3"])
+
+        assert args_from_namespace(MoveLocArgs, ns) == MoveLocArgs(
+            name_loc="plate_a", row=None, col=None, well="B3"
+        )
+
+    def test_list_locations_reports_a_plates_size(
+        self, service_with_plates: AutoPipetteService
+    ) -> None:
+        data = service_with_plates.list_locations().data
+        assert data is not None
+        plate = next(r for r in data["locations"] if r["name"] == "plate_a")
+
+        assert (plate["num_row"], plate["num_col"]) == (1, 4)
 
 
 class TestMoveRel:
