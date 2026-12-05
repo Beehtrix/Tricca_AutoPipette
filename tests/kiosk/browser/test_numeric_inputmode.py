@@ -27,6 +27,3 @@ def test_every_number_input_asks_for_a_number_pad(
         name for name, _ in modes
     }
     assert [m for m in modes if m[1] not in {"decimal", "numeric"}] == []
-    # Well row/col are whole numbers.
-    assert dict(modes)["moveLocRow"] == "numeric"
-    assert dict(modes)["moveLocCol"] == "numeric"

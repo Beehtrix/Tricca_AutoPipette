@@ -112,7 +112,7 @@ from tricca_autopipette.core.pipette_models import (
 )
 from tricca_autopipette.core.plates import Plate, PlateParams
 from tricca_autopipette.core.splits import parse_splits_spec
-from tricca_autopipette.core.traversal import parse_well_ranges
+from tricca_autopipette.core.traversal import parse_well_ranges, well_id_to_rc
 from tricca_autopipette.core.volume_converter import VolumeConverter
 from tricca_autopipette.core.well import StrategyType, Well
 from tricca_autopipette.daemon.interlock import (
@@ -1605,7 +1605,8 @@ class AutoPipetteService:
         """Move to a named location, optionally a specific plate well.
 
         Args:
-            args: Location name and optional row/col well indices.
+            args: Location name and an optional well, as a name (``A1``,
+                issue #292) or zero-based row/col indices.
 
         Returns:
             Result describing the completed move.
@@ -1614,10 +1615,22 @@ class AutoPipetteService:
             NotHomedError: If the pipette is not homed.
             NotALocationError: If ``args.name_loc`` is not a defined location
                 (raised by ``LocationManager.get_coordinate``).
-            ValueError: If only one of row/col is given for a plate location.
+            ValueError: If only one of row/col is given for a plate location,
+                a well is given with row/col or for a coordinate, or the
+                well is outside the plate.
         """  # ruff: ignore[docstring-extraneous-exception]
         autopipette = self._autopipette
-        coor = autopipette.get_deck_coordinate(args.name_loc, args.row, args.col)
+        row, col = args.row, args.col
+        if args.well is not None:
+            if row is not None or col is not None:
+                raise ValueError("Give a well name or --row/--col, not both.")
+            loc = autopipette.location_manager.locations.get(args.name_loc)
+            if loc is None:
+                raise NotALocationError(args.name_loc)
+            if not isinstance(loc, Plate):
+                raise ValueError(f"'{args.name_loc}' is a coordinate; it has no wells.")
+            row, col = well_id_to_rc(args.well, loc.num_row, loc.num_col)
+        coor = autopipette.get_deck_coordinate(args.name_loc, row, col)
         autopipette.note_action(
             f"Moving to '{args.name_loc}' "
             f"(X:{coor.x:.2f} Y:{coor.y:.2f} Z:{coor.z:.2f})"
@@ -3798,6 +3811,8 @@ class AutoPipetteService:
                     "x": origin.x if origin else None,
                     "y": origin.y if origin else None,
                     "z": origin.z if origin else None,
+                    "num_row": location.num_row,
+                    "num_col": location.num_col,
                     "details": (
                         f"{location.num_row}x{location.num_col} "
                         f"[{location.current_row},{location.current_col}]"

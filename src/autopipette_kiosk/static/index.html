@@ -266,10 +266,8 @@ STOP<span class="stop-sub">unavailable</span>
           <select class="input move-loc-select" id="moveLocSelect">
             <option value="">Select a location…</option>
           </select>
-          <div class="move-loc-rowcol" id="moveLocRowCol">
-            <label>Row <input type="number" inputmode="numeric" class="input" id="moveLocRow" value="0" min="0"></label>
-            <label>Col <input type="number" inputmode="numeric" class="input" id="moveLocCol" value="0" min="0"></label>
-          </div>
+          <!-- A plate's wells, tap to pick (issue #292) -->
+          <div class="tipbox-grid move-loc-wells" id="moveLocWells" hidden></div>
           <button class="btn btn-primary btn-lg move-go-btn" id="moveLocGoBtn">Go</button>
           <div class="move-feedback" id="moveLocFeedback"></div>
         </div>

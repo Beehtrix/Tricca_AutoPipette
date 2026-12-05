@@ -111,6 +111,23 @@ class TestMoveLocEndpoint:
 
         assert response.status_code == 409
 
+    def test_forwards_a_well_name(
+        self, kiosk_client: TestClient, live_control_plane: LiveControlPlane
+    ) -> None:
+        # Issue #292: the well reaches the daemon, which refuses one on a
+        # coordinate (a 400 naming it).
+        _set_homed(live_control_plane)
+        live_control_plane.service._autopipette.location_manager.set_coordinate(
+            "bench", Coordinate(x=1, y=2, z=3)
+        )
+
+        response = kiosk_client.post(
+            "/move_loc", json={"name_loc": "bench", "well": "A1"}
+        )
+
+        assert response.status_code == 400
+        assert "no wells" in response.json()["detail"]
+
     def test_returns_503_when_the_daemon_is_not_connected(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
