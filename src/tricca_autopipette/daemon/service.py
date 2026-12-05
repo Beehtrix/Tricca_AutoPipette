@@ -1518,8 +1518,9 @@ class AutoPipetteService:
             ``park_tol`` of one of Klipper's tip-safe positions, interlock
             rule I2), plus from the plate's drawer ``opens`` (``left``/
             ``right``, None if unset) and ``stops`` (name to mm, empty
-            without a drawer; issue #308). ``ok=False`` with no plates
-            configured.
+            without a drawer; issue #308), and the plate's travel,
+            ``position_min``/``position_max`` (mm, Klipper's). ``ok=False``
+            with no plates configured.
         """
         axes = self.axis_config
         state = self.moonraker_state
@@ -1556,6 +1557,8 @@ class AutoPipetteService:
                 "position": position,
                 "stop": stop,
                 "tip_safe": tip_safe,
+                "position_min": plate.position_min,
+                "position_max": plate.position_max,
                 "opens": drawer.opens if drawer is not None else None,
                 "stops": dict(drawer.stops) if drawer is not None else {},
             })

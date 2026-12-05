@@ -91,8 +91,9 @@ def test_selector_lists_plates_and_remembers_the_choice(
     expect(page.locator('.plate-sel-btn[data-plate="plate2"]')).to_have_class(ACTIVE)
 
 
-@pytest.mark.parametrize(("button", "sign"), [(".plate-out", -1), (".plate-in", 1)])
-def test_top_arrow_jogs_out_and_bottom_in_by_the_shared_step(
+# No drawer, so no `opens`: the arrows act as a drawer that opens left (#308).
+@pytest.mark.parametrize(("button", "sign"), [(".plate-left", -1), (".plate-right", 1)])
+def test_left_arrow_jogs_out_and_right_in_by_the_shared_step(
     page: Page,
     live_kiosk_server_with_moonraker: LiveKioskServer,
     live_control_plane: LiveControlPlane,
@@ -122,7 +123,7 @@ def test_a_refused_jog_shows_the_daemons_reason(
     _with_plates(live_control_plane, homed=False)
     _open_move_homed(page, live_kiosk_server_with_moonraker, live_control_plane)
 
-    page.click(".plate-in")
+    page.click(".plate-right")
 
     feedback = page.locator("#moveJogFeedback")
     expect(feedback).to_have_class(re.compile(r"\berror\b"))

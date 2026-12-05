@@ -220,10 +220,13 @@ STOP<span class="stop-sub">unavailable</span>
             <!-- Plate drawer jog (issue #215); hidden with no plates configured -->
             <div class="dpad-plate" id="movePlateCol" hidden>
               <div class="plate-selector" id="plateSelector"></div>
+              <!-- Left/right as the drawer moves on the Deck map; move.js sets
+                   each one's direction from the plate's `opens` (issue #308) -->
               <div class="plate-jog">
-                <button class="btn btn-secondary plate-jog-btn plate-out" data-dir="-1" title="Plate out (toward 0, the load spot)"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></button>
-                <button class="btn btn-secondary plate-jog-btn plate-in" data-dir="1" title="Plate in"><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
+                <button class="btn btn-secondary plate-jog-btn plate-left" data-dir="-1"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg></button>
+                <button class="btn btn-secondary plate-jog-btn plate-right" data-dir="1"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
               </div>
+              <div class="plate-dir-hint" id="plateDirHint" hidden>direction not set: arrows assume it opens left</div>
               <div class="plate-readout">
                 <div><span id="platePosLive">--</span> mm</div>
                 <div id="plateStopLive"></div>
@@ -254,6 +257,8 @@ STOP<span class="stop-sub">unavailable</span>
               <div class="coord-live" id="moveZLive">--</div>
             </div>
           </div>
+          <!-- One field per plate (issue #308); move.js fills it from GET /plates -->
+          <div class="coord-fields plate-fields" id="movePlateFields" hidden></div>
           <div class="move-abs-actions">
             <button class="btn btn-primary btn-lg move-go-btn" id="moveAbsGoBtn">Go: type a target</button>
             <button class="btn btn-secondary move-clear-btn" id="moveAbsClearBtn">Clear</button>
