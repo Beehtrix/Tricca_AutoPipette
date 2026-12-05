@@ -53,6 +53,7 @@ license-files = ["LICENSE"]
 dev = [
     "coverage==7.18.0",
     "httpx2==2.18.0",  # starlette.testclient.TestClient's transport, for kiosk tests
+    "jsonschema==4.26.0",  # tests only: config files against scripts/export_schemas.py's schemas
     "pre-commit==4.7.0",  # local hooks, see .pre-commit-config.yaml
     "pyright==1.1.414",
     "pytest==9.2.0",
