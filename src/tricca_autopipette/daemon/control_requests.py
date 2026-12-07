@@ -926,3 +926,22 @@ class ControlRequests(JsonRpcRequestBuilder):
             Request to start the switch back (see `BuildSwitch.pinned`).
         """
         return self.gen_request("build.pinned")
+
+    def developer_mode_on(self) -> dict[str, Any]:
+        """Build a request to turn developer mode on (issue #330).
+
+        The kiosk's seven taps on the build line send this; ``tap`` has no
+        command for it, so the taps are the only way in.
+
+        Returns:
+            Request to turn it on (see `BuildSwitch.set_developer_mode`).
+        """
+        return self.gen_request("build.developer_on")
+
+    def developer_mode_off(self) -> dict[str, Any]:
+        """Build a request to turn developer mode off (issue #330).
+
+        Returns:
+            Request to turn it off (see `BuildSwitch.set_developer_mode`).
+        """
+        return self.gen_request("build.developer_off")

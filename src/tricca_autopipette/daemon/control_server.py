@@ -502,6 +502,10 @@ class ControlServer:
             if result is None:
                 result = await asyncio.to_thread(self.build.pinned)
             return dataclasses.asdict(result)
+        if method == "build.developer_on":
+            return dataclasses.asdict(self.build.set_developer_mode(True))
+        if method == "build.developer_off":
+            return dataclasses.asdict(self.build.set_developer_mode(False))
         if method == "protocols.list":
             return {"protocols": self.service.list_protocols()}
         if method == "daemon.ping":

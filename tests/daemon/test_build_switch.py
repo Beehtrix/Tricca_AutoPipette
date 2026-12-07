@@ -42,15 +42,19 @@ def make(
     env: dict[str, str] | None = None,
     runner: FakeRunner | None = None,
     tool_present: bool = True,
+    developer_mode: bool = True,
 ) -> BuildSwitch:
     tool = tmp_path / "tap-branch"
     if tool_present:
         tool.touch()
+    if developer_mode:
+        (tmp_path / "developer_mode").touch()
     return BuildSwitch(
         env=env if env is not None else {"TAP_BUILD_REV": "3985116"},
         runner=runner or FakeRunner(),
         tool=tool,
         result_file=tmp_path / "last",
+        mode_file=tmp_path / "developer_mode",
     )
 
 
@@ -67,6 +71,7 @@ def test_status_on_the_pinned_build(tmp_path: Path) -> None:
         "branch_rev": None,
         "available": True,
         "last_result": None,
+        "developer_mode": True,
     }
 
 
@@ -207,3 +212,65 @@ def test_switch_off_the_rig(tmp_path: Path) -> None:
     assert not result.ok
     assert "not available" in result.message
     assert runner.calls == []
+
+
+# ── developer mode (#330) ───────────────────────────────────────────────
+
+
+def test_developer_mode_starts_off_and_is_reported(tmp_path: Path) -> None:
+    result = make(tmp_path, developer_mode=False).status()
+    assert result.data is not None
+    assert result.data["developer_mode"] is False
+
+
+def test_turning_developer_mode_on_persists_it(tmp_path: Path) -> None:
+    switch = make(tmp_path, developer_mode=False)
+    result = switch.set_developer_mode(True)
+    assert result.ok
+    assert result.message == "Developer mode on"
+    # A new BuildSwitch (tapd restarted) still sees it.
+    assert make(tmp_path, developer_mode=False).status().data["developer_mode"] is True  # type: ignore[index]
+
+
+def test_turning_it_on_twice_says_so(tmp_path: Path) -> None:
+    result = make(tmp_path).set_developer_mode(True)
+    assert result.ok
+    assert result.message == "Already in developer mode"
+
+
+def test_turning_developer_mode_off(tmp_path: Path) -> None:
+    switch = make(tmp_path)
+    result = switch.set_developer_mode(False)
+    assert result.ok
+    assert result.message == "Developer mode off"
+    assert not (tmp_path / "developer_mode").exists()
+    assert switch.set_developer_mode(False).ok
+
+
+def test_developer_mode_reports_a_failed_save(tmp_path: Path) -> None:
+    switch = BuildSwitch(
+        env={}, runner=FakeRunner(), mode_file=tmp_path / "missing" / "developer_mode"
+    )
+    result = switch.set_developer_mode(True)
+    assert not result.ok
+    assert result.message.startswith("Couldn't save developer mode")
+
+
+def test_branches_and_switch_are_refused_while_developer_mode_is_off(
+    tmp_path: Path,
+) -> None:
+    runner = FakeRunner(stdout="dev/foo aaaa\n")
+    switch = make(tmp_path, runner=runner, developer_mode=False)
+    for result in (switch.branches(), switch.switch("dev/foo")):
+        assert not result.ok
+        assert result.message == "Developer mode is off."
+        assert result.data == {"reason": "developer_mode_off"}
+    assert runner.calls == []
+
+
+def test_back_to_pinned_works_whatever_the_mode(tmp_path: Path) -> None:
+    """Nobody is stuck on a development build (#330)."""
+    runner = FakeRunner(stdout="Switching\n")
+    result = make(tmp_path, runner=runner, developer_mode=False).pinned()
+    assert result.ok
+    assert runner.calls == [[*SUDO, "--pinned", "--detach"]]

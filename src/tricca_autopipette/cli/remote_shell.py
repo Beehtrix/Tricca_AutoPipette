@@ -609,7 +609,9 @@ class RemoteTapShell(Cmd):
         that branch and `pinned` back to the pinned build, both in the
         background: tapd restarts, and this shell reconnects. Runs the rig's
         `tap-branch`, which refuses during a protocol. A branch named
-        `list` or `pinned` needs `tap-branch` itself.
+        `list` or `pinned` needs `tap-branch` itself. Listing and switching
+        need developer mode, turned on by tapping the kiosk's build line in
+        Settings seven times (issue #330); `pinned` always works.
         """
         arg = statement.args.strip()
         if arg == "list":
@@ -621,14 +623,24 @@ class RemoteTapShell(Cmd):
         else:
             self._print_build_status()
 
+    def do_developer_mode_off(self, _: Statement) -> None:
+        """Turn developer mode off, hiding the branch switch (issue #330).
+
+        Only the kiosk turns it back on: tap its build line in Settings
+        seven times.
+        """
+        self._call_and_print(self.requests.developer_mode_off())
+
     def _print_build_status(self) -> None:
         """Print the running build and the last detached switch, if any."""
         response = self._send(self.requests.build_status())
         if response is None:
             return
         result = as_dict(response.get("result"))
+        data = as_dict(result.get("data"))
         self.poutput(str(result.get("message", "")))
-        last = as_dict(as_dict(result.get("data")).get("last_result"))
+        self.poutput(f"Developer mode: {'on' if data.get('developer_mode') else 'off'}")
+        last = as_dict(data.get("last_result"))
         if last:
             outcome = "ok" if last.get("ok") else "failed"
             self.poutput(f"Last switch ({last.get('finished')}): {outcome}")

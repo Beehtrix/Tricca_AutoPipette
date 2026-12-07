@@ -832,7 +832,14 @@ html.disconnected #statusPill { opacity: 0.5; filter: grayscale(1); }
 
 /* ── Build card and development-build marker (issue #329, build.js) ─────── */
 #settingsBuild { display: flex; flex-direction: column; gap: 10px; }
-.build-about { font-family: var(--mono); font-size: var(--text-sm); overflow-wrap: anywhere; }
+/* Tapped seven times to turn developer mode on (#330): a full-size target
+   that doesn't look like a control, as on a phone's build number. */
+.build-about {
+  font-family: var(--mono); font-size: var(--text-sm); overflow-wrap: anywhere;
+  min-height: 48px; display: flex; align-items: center;
+  cursor: default; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.dev-mode-switch { width: 28px; height: 28px; accent-color: var(--dev-build); }
 .build-last summary { font-size: var(--text-sm); color: var(--muted); cursor: pointer; }
 .build-last pre {
   max-height: 12em; overflow: auto; margin: 6px 0 0;
