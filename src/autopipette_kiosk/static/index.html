@@ -363,6 +363,32 @@ STOP<span class="stop-sub">unavailable</span>
       <div id="settingsContent">
         <div class="tips-empty">Loading settings…</div>
       </div>
+      <!-- Build (issue #329, build.js): which build runs, and switching to a
+           dev/ branch and back. Outside #settingsContent, so it shows even
+           when the settings fail to load; locked during a run like the rest. -->
+      <div class="card" id="settingsBuild">
+        <div class="panel-header">Build</div>
+        <div class="build-about" id="buildAbout">…</div>
+        <div id="buildControls">
+          <div class="hint">
+            Switching restarts the app: the screen goes blank for about 20 s. Back to
+            pinned, or restarting the machine, returns to the normal build.
+          </div>
+          <div class="settings-picker">
+            <select class="input" id="buildBranchSelect" data-keep-disabled></select>
+            <button class="btn btn-primary" id="buildSwitchBtn" data-keep-disabled>Switch</button>
+            <button class="btn btn-secondary" id="buildRefreshBtn">Refresh</button>
+          </div>
+          <div class="build-pinned-row" id="buildPinnedRow" hidden>
+            <button class="btn btn-secondary" id="buildPinnedBtn">Back to pinned</button>
+          </div>
+          <div class="move-feedback" id="buildFeedback"></div>
+        </div>
+        <details class="build-last" id="buildLast" hidden>
+          <summary id="buildLastSummary"></summary>
+          <pre id="buildLastLog"></pre>
+        </details>
+      </div>
     </div>
 
     <!-- Calibrate page (issue #26) -->
@@ -434,6 +460,13 @@ STOP<span class="stop-sub">unavailable</span>
       <div class="command-output" id="commandOutput" role="log" aria-live="polite"></div>
     </div>
   </main>
+
+  <!-- Development build marker (issue #329, build.js): shown whenever the
+       rig runs a branch instead of the pinned build, with a way back. -->
+  <div class="dev-build-bar" id="devBuildBar" hidden>
+    <span id="devBuildLabel"></span>
+    <button class="btn btn-secondary" id="devBuildPinnedBtn">Back to pinned</button>
+  </div>
 </div>
 
 <script src="/static/app.js"></script>
@@ -442,6 +475,7 @@ STOP<span class="stop-sub">unavailable</span>
 <script src="/static/move.js"></script>
 <script src="/static/tips.js"></script>
 <script src="/static/deck.js"></script>
+<script src="/static/build.js"></script>
 <script src="/static/settings.js"></script>
 <script src="/static/calibrate.js"></script>
 <script src="/static/commands.js"></script>

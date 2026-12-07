@@ -15,6 +15,7 @@ falling through to "Unknown method" in production.
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -47,6 +48,7 @@ from tricca_autopipette.commands.tap_cmd_parsers import (
     WaitArgs,
 )
 from tricca_autopipette.core.pipette_exceptions import AutoPipetteError
+from tricca_autopipette.daemon.build_switch import BuildSwitch
 from tricca_autopipette.daemon.control_requests import ControlRequests
 from tricca_autopipette.daemon.control_server import ControlServer
 from tricca_autopipette.daemon.service import AutoPipetteService
@@ -216,6 +218,10 @@ _BUILDER_CALLS: list[tuple[str, tuple[Any, ...]]] = [
     ("list_liquids", ()),
     ("system_summary", ()),
     ("settings", ()),
+    ("build_status", ()),
+    ("build_branches", ()),
+    ("build_switch", ("dev/x",)),
+    ("build_pinned", ()),
 ]
 
 
@@ -264,7 +270,9 @@ def test_builder_method_is_dispatchable(
     requests = ControlRequests()
     builder = getattr(requests, name)
     request = builder(*args)
-    server = ControlServer(service)
+    # A build switch with no tap-branch, so build.switch can't run the
+    # real one on a machine that has it.
+    server = ControlServer(service, build=BuildSwitch(tool=Path("/nonexistent")))
 
     try:
         asyncio.run(server._call(request["method"], request.get("params") or {}))

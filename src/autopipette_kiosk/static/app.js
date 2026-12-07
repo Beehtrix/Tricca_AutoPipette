@@ -321,13 +321,15 @@ const App = (() => {
   // ── in-page two-step confirm (issue #271) ────────────────────────────────
   // The first tap swaps `button` for "<question> [yes] [no]"; [yes] runs
   // `onYes`. Reverts after 5 s with no tap. Replaces the native confirm().
+  // `question` may be a function, read on each tap (the build switch names
+  // the branch selected at that moment).
   function confirmTap(button, { question, yes, no, onYes }) {
     button.addEventListener('click', () => {
       const group = document.createElement('span');
       group.className = 'confirm-group';
       const text = document.createElement('span');
       text.className = 'confirm-question';
-      text.textContent = question;
+      text.textContent = typeof question === 'function' ? question() : question;
       const yesBtn = document.createElement('button');
       yesBtn.className = 'btn btn-warn confirm-yes';
       yesBtn.textContent = yes;

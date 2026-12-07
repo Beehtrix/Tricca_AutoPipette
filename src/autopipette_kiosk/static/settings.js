@@ -266,7 +266,7 @@
   document.addEventListener('pipette-changed', () => { if (shown) loadSettings(); });
 
   App.registerPage('settings', {
-    onShow: () => { shown = true; loadSettings(); },
+    onShow: () => { shown = true; loadSettings(); BuildSwitch.onSettingsShow(); },
     onHide: () => { shown = false; },
   });
 })();

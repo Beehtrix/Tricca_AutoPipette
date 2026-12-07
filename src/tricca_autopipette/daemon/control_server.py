@@ -47,6 +47,7 @@ from tricca_autopipette.commands.tap_cmd_parsers import (
     VolToMmArgs,
     WaitArgs,
 )
+from tricca_autopipette.daemon.build_switch import BuildSwitch
 from tricca_autopipette.daemon.service import (
     AutoPipetteService,
     CommandResult,
@@ -183,6 +184,7 @@ class ControlServer:
         service: AutoPipetteService,
         host: str = DEFAULT_HOST,
         port: int = DEFAULT_PORT,
+        build: BuildSwitch | None = None,
     ) -> None:
         """Initialize the control server.
 
@@ -190,8 +192,13 @@ class ControlServer:
             service: The service to dispatch requests to.
             host: Address to bind the control-plane WebSocket to.
             port: Port to bind the control-plane WebSocket to.
+            build: The rig's build switch (``build.*``); a real one by
+                default, replaced in tests.
         """
         self.service = service
+        # Not part of AutoPipetteService: it drives the rig's software, not
+        # the pipette, and holds no pipette state (issue #329).
+        self.build = build or BuildSwitch()
         self._host = host
         self._port = port
         # Maps each connected client to the type it identified itself as
@@ -478,6 +485,23 @@ class ControlServer:
             return dataclasses.asdict(
                 await asyncio.to_thread(self.service.firmware_restart)
             )
+        # build.* runs tap-branch outside the dispatch lock: it touches no
+        # pipette state, and --list may wait on the network for 30 s.
+        # Switching restarts tapd, so it is refused at once during a run.
+        if method == "build.status":
+            return dataclasses.asdict(await asyncio.to_thread(self.build.status))
+        if method == "build.branches":
+            return dataclasses.asdict(await asyncio.to_thread(self.build.branches))
+        if method == "build.switch":
+            result = self.service.config_lock_refusal()
+            if result is None:
+                result = await asyncio.to_thread(self.build.switch, params["branch"])
+            return dataclasses.asdict(result)
+        if method == "build.pinned":
+            result = self.service.config_lock_refusal()
+            if result is None:
+                result = await asyncio.to_thread(self.build.pinned)
+            return dataclasses.asdict(result)
         if method == "protocols.list":
             return {"protocols": self.service.list_protocols()}
         if method == "daemon.ping":

@@ -891,3 +891,38 @@ class ControlRequests(JsonRpcRequestBuilder):
             Request for the settings (see `AutoPipetteService.settings`).
         """
         return self.gen_request("config.settings")
+
+    def build_status(self) -> dict[str, Any]:
+        """Build a request for which build the rig runs (issue #329).
+
+        Returns:
+            Request for the build status (see `BuildSwitch.status`).
+        """
+        return self.gen_request("build.status")
+
+    def build_branches(self) -> dict[str, Any]:
+        """Build a request for the source repository's branches.
+
+        Returns:
+            Request for the branch list (see `BuildSwitch.branches`).
+        """
+        return self.gen_request("build.branches")
+
+    def build_switch(self, branch: str) -> dict[str, Any]:
+        """Build a request to switch the rig to a branch, detached.
+
+        Args:
+            branch: The branch name.
+
+        Returns:
+            Request to start the switch (see `BuildSwitch.switch`).
+        """
+        return self.gen_request("build.switch", {"branch": branch})
+
+    def build_pinned(self) -> dict[str, Any]:
+        """Build a request to switch the rig back to the pinned build.
+
+        Returns:
+            Request to start the switch back (see `BuildSwitch.pinned`).
+        """
+        return self.gen_request("build.pinned")
