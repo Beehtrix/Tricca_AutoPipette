@@ -165,6 +165,12 @@ class FilenameRequest(BaseModel):
     filename: str
 
 
+class BranchRequest(BaseModel):
+    """Request body for `POST /build/switch`: a branch of this repo."""
+
+    branch: str
+
+
 class LiquidNameRequest(BaseModel):
     """Request body for `POST /settings/unload_liquid`."""
 
@@ -892,7 +898,9 @@ async def run_command(req: CommandRequest) -> CommandResultResponse:
     return await _dispatch_control_request(_control_requests.command(req.command))
 
 
-async def _dispatch_control_request(request: dict[str, Any]) -> CommandResultResponse:
+async def _dispatch_control_request(
+    request: dict[str, Any], timeout: float = 5.0
+) -> CommandResultResponse:
     """Send a control-plane request and forward its `CommandResult` as-is.
 
     Shared by the `/tips*` routes and `/locations` below -- each just builds
@@ -903,6 +911,7 @@ async def _dispatch_control_request(request: dict[str, Any]) -> CommandResultRes
     Args:
         request: A `ControlRequests` builder's result (e.g.
             `tips`/`reset_tips`/`set_tips`/`list_locations`).
+        timeout: Seconds to wait for the daemon's reply.
 
     Returns:
         The forwarded `CommandResult`, as a `CommandResultResponse`.
@@ -916,7 +925,9 @@ async def _dispatch_control_request(request: dict[str, Any]) -> CommandResultRes
         raise HTTPException(status_code=503, detail="Control daemon not connected")
 
     try:
-        response = await asyncio.to_thread(_control_client.send_jsonrpc, request)
+        response = await asyncio.to_thread(
+            _control_client.send_jsonrpc, request, timeout
+        )
     except JsonRpcError as exc:
         # A raised daemon exception, e.g. the calibration wizard's
         # NotHomedError -> 409, the same mapping the Move routes use.
@@ -1024,6 +1035,93 @@ async def list_locations() -> CommandResultResponse:
         `CommandResultResponse` with `data["locations"]`.
     """
     return await _dispatch_control_request(_control_requests.list_locations())
+
+
+# The Settings branch switch (issue #329) offers only branches under this
+# prefix, so main, release and unfinished feature branches can't be picked
+# from the panel by accident. A kiosk restriction, like hiding legacy/
+# protocols: `tap`'s `branch` and the rig's `tap-branch` take any branch.
+_KIOSK_BRANCH_PREFIX = "dev/"
+
+#: Seconds to wait for the branch list: tapd runs `tap-branch --list`,
+#: which gives up on the network after 30 s.
+_BRANCH_LIST_TIMEOUT = 45.0
+
+
+@app.get("/build", response_model=CommandResultResponse)
+async def get_build() -> CommandResultResponse:
+    """Report which build runs, via `build.status` (issue #329).
+
+    Routing only. ``data`` has ``pinned_rev``, ``branch``, ``branch_rev``,
+    ``available`` and ``last_result`` (the last detached switch's outcome).
+
+    Returns:
+        `CommandResultResponse` with the one-line summary in ``message``.
+    """
+    return await _dispatch_control_request(_control_requests.build_status())
+
+
+@app.get("/build/branches", response_model=CommandResultResponse)
+async def get_build_branches() -> CommandResultResponse:
+    """List the branches the kiosk may switch to, via `build.branches`.
+
+    Only ``dev/`` branches (`_KIOSK_BRANCH_PREFIX`); the daemon lists all.
+
+    Returns:
+        `CommandResultResponse` with ``data["branches"]``, or tapd's
+        ``ok=False`` (e.g. the source repository can't be reached).
+    """
+    result = await _dispatch_control_request(
+        _control_requests.build_branches(), timeout=_BRANCH_LIST_TIMEOUT
+    )
+    if result.ok and result.data is not None:
+        branches: list[dict[str, str]] = result.data.get("branches") or []
+        offered = [b for b in branches if _is_kiosk_branch(b["name"])]
+        result.data = {"branches": offered}
+        result.message = f"{len(offered)} branches"
+    return result
+
+
+@app.post("/build/switch", response_model=CommandResultResponse)
+async def build_switch(req: BranchRequest) -> CommandResultResponse:
+    """Switch the rig to a ``dev/`` branch, via `build.switch`.
+
+    tapd and this app restart once the switch starts; its outcome is in
+    `GET /build`'s ``last_result``.
+
+    Returns:
+        `CommandResultResponse`: ``ok=True`` once the switch has started,
+        else the refusal (not a ``dev/`` branch, a running protocol, ...).
+    """
+    if not _is_kiosk_branch(req.branch):
+        return CommandResultResponse(
+            ok=False, message="The kiosk switches only to dev/ branches."
+        )
+    return await _dispatch_control_request(_control_requests.build_switch(req.branch))
+
+
+@app.post("/build/pinned", response_model=CommandResultResponse)
+async def build_pinned() -> CommandResultResponse:
+    """Switch the rig back to the pinned build, via `build.pinned`.
+
+    Returns:
+        `CommandResultResponse`, as `POST /build/switch`.
+    """
+    return await _dispatch_control_request(_control_requests.build_pinned())
+
+
+def _is_kiosk_branch(name: str) -> bool:
+    """Return whether the kiosk may offer ``name`` (a ``dev/`` branch).
+
+    Args:
+        name: A branch name.
+
+    Returns:
+        True for ``dev/<something>``.
+    """
+    return name.startswith(_KIOSK_BRANCH_PREFIX) and len(name) > len(
+        _KIOSK_BRANCH_PREFIX
+    )
 
 
 @app.get("/webcam", response_model=CommandResultResponse)

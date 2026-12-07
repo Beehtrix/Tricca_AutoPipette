@@ -112,6 +112,10 @@ _BUILDER_TO_COMMAND: dict[str, str] = {
     "list_liquids": "list_liquids",
     "system_summary": "ls",
     "settings": "settings",
+    "build_status": "branch",
+    "build_branches": "branch",
+    "build_switch": "branch",
+    "build_pinned": "branch",
 }
 
 

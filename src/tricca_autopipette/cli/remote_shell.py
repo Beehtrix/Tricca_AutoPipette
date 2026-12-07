@@ -82,6 +82,10 @@ from tricca_autopipette.resources.string_constants import TAP_CLR_BANNER
 
 logger = logging.getLogger(__name__)
 
+#: Seconds to wait for `branch list`: tapd runs `tap-branch --list`, which
+#: gives up on the network after 30 s (issue #329).
+_BRANCH_TIMEOUT = 45.0
+
 WEBSOCKET_TIMEOUT_SECONDS = 10
 
 
@@ -595,6 +599,56 @@ class RemoteTapShell(Cmd):
         """Print the webcam stream URL for this pipette."""
         self._call_and_print(self.requests.webcam_url())
 
+    def do_branch(self, statement: Statement) -> None:
+        """Show or switch which build of this app the rig runs (issue #329).
+
+        Usage: branch | branch list | branch <name> | branch pinned
+
+        `branch` shows the running build and the last switch's outcome;
+        `list` lists the source repository's branches; `<name>` switches to
+        that branch and `pinned` back to the pinned build, both in the
+        background: tapd restarts, and this shell reconnects. Runs the rig's
+        `tap-branch`, which refuses during a protocol. A branch named
+        `list` or `pinned` needs `tap-branch` itself.
+        """
+        arg = statement.args.strip()
+        if arg == "list":
+            self._print_branches()
+        elif arg == "pinned":
+            self._call_and_print(self.requests.build_pinned())
+        elif arg:
+            self._call_and_print(self.requests.build_switch(arg))
+        else:
+            self._print_build_status()
+
+    def _print_build_status(self) -> None:
+        """Print the running build and the last detached switch, if any."""
+        response = self._send(self.requests.build_status())
+        if response is None:
+            return
+        result = as_dict(response.get("result"))
+        self.poutput(str(result.get("message", "")))
+        last = as_dict(as_dict(result.get("data")).get("last_result"))
+        if last:
+            outcome = "ok" if last.get("ok") else "failed"
+            self.poutput(f"Last switch ({last.get('finished')}): {outcome}")
+            self.poutput(f"  {last.get('message', '')}")
+
+    def _print_branches(self) -> None:
+        """Print the source repository's branches with short hashes."""
+        response = self._send(self.requests.build_branches(), timeout=_BRANCH_TIMEOUT)
+        if response is None:
+            return
+        result = as_dict(response.get("result"))
+        if not result.get("ok"):
+            self.poutput(str(result.get("message", "")))
+            return
+        branches: list[dict[str, str]] = (
+            as_dict(result.get("data")).get("branches") or []
+        )
+        for branch in branches:
+            self.poutput(f"{branch['name']}  {branch['rev'][:7]}")
+
     def do_firmware_restart(self, _: Statement) -> None:
         """Restart Klipper's firmware, e.g. after an emergency stop. Home after."""
         self._call_and_print(self.requests.firmware_restart())
@@ -924,17 +978,20 @@ class RemoteTapShell(Cmd):
         else:
             self.poutput(str(raw_result))
 
-    def _send(self, request: dict[str, Any]) -> dict[str, Any] | None:
+    def _send(
+        self, request: dict[str, Any], timeout: float = 5.0
+    ) -> dict[str, Any] | None:
         """Send a control-plane request, reporting a `RuntimeError` if it fails.
 
         Args:
             request: JSON-RPC request dict.
+            timeout: Seconds to wait for the reply.
 
         Returns:
             The raw JSON-RPC response, or None if sending failed.
         """
         try:
-            return self.client.send_jsonrpc(request)
+            return self.client.send_jsonrpc(request, timeout=timeout)
         except RuntimeError as exc:
             self.perror(str(exc))
             return None

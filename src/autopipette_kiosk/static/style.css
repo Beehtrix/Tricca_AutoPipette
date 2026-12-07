@@ -830,6 +830,32 @@ html.disconnected #statusPill { opacity: 0.5; filter: grayscale(1); }
 /* Display: theme and layout, per panel (layout.js) */
 .display-row { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); }
 
+/* ── Build card and development-build marker (issue #329, build.js) ─────── */
+#settingsBuild { display: flex; flex-direction: column; gap: 10px; }
+.build-about { font-family: var(--mono); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.build-last summary { font-size: var(--text-sm); color: var(--muted); cursor: pointer; }
+.build-last pre {
+  max-height: 12em; overflow: auto; margin: 6px 0 0;
+  font-size: 12px; white-space: pre-wrap;
+}
+/* Magenta on purpose: no other state in the UI uses it, so a development
+   build can't pass for the real one. */
+:root { --dev-build: #d000d0; }
+html.dev-build body::after {
+  content: ""; position: fixed; inset: 0; z-index: 1000;
+  border: 6px solid var(--dev-build); pointer-events: none;
+}
+.dev-build-bar {
+  position: fixed; left: 0; right: 0; bottom: 6px; z-index: 1001;
+  margin: 0 auto; width: fit-content; max-width: calc(100% - 24px);
+  display: flex; align-items: center; gap: 10px;
+  padding: 4px 6px 4px 12px; border-radius: var(--radius-lg);
+  background: var(--dev-build); color: #fff; font-weight: 600; font-size: var(--text-sm);
+}
+.dev-build-bar[hidden] { display: none; }
+.dev-build-bar span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.dev-build main { padding-bottom: 56px; }
+
 /* ── Calibrate page ─────────────────────────────────────────────────────── */
 .cal-panel { width: 100%; }
 .cal-actions { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
