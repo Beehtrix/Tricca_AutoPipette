@@ -363,12 +363,18 @@ STOP<span class="stop-sub">unavailable</span>
       <div id="settingsContent">
         <div class="tips-empty">Loading settings…</div>
       </div>
-      <!-- Build (issue #329, build.js): which build runs, and switching to a
-           dev/ branch and back. Outside #settingsContent, so it shows even
-           when the settings fail to load; locked during a run like the rest. -->
-      <div class="card" id="settingsBuild">
-        <div class="panel-header">Build</div>
-        <div class="build-about" id="buildAbout">…</div>
+      <!-- Developer (issue #330, build.js): developer-only features, hidden
+           entirely while developer mode is off. Seven taps on the About
+           line's build turn it on; the switch here turns it off. Outside
+           #settingsContent, so it shows even when the settings fail to load;
+           locked during a run like the rest. -->
+      <div class="card" id="settingsDeveloper" hidden>
+        <div class="panel-header">Developer</div>
+        <label class="display-row">
+          <span>Developer mode</span>
+          <input type="checkbox" role="switch" class="dev-mode-switch" id="developerModeSwitch" checked>
+        </label>
+        <!-- Branch switch (issue #329): switching to a dev/ branch. -->
         <div id="buildControls">
           <div class="hint">
             Switching restarts the app: the screen goes blank for about 20 s. Back to
@@ -379,11 +385,18 @@ STOP<span class="stop-sub">unavailable</span>
             <button class="btn btn-primary" id="buildSwitchBtn" data-keep-disabled>Switch</button>
             <button class="btn btn-secondary" id="buildRefreshBtn">Refresh</button>
           </div>
-          <div class="build-pinned-row" id="buildPinnedRow" hidden>
-            <button class="btn btn-secondary" id="buildPinnedBtn">Back to pinned</button>
-          </div>
-          <div class="move-feedback" id="buildFeedback"></div>
         </div>
+      </div>
+      <!-- About (issues #329, #330, build.js): which build runs, always shown.
+           Tapping the build line seven times turns developer mode on. Back to
+           pinned shows whenever a branch runs, whatever the mode. -->
+      <div class="card" id="settingsBuild">
+        <div class="panel-header">About</div>
+        <div class="build-about" id="buildAbout">…</div>
+        <div class="build-pinned-row" id="buildPinnedRow" hidden>
+          <button class="btn btn-secondary" id="buildPinnedBtn">Back to pinned</button>
+        </div>
+        <div class="move-feedback" id="buildFeedback"></div>
         <details class="build-last" id="buildLast" hidden>
           <summary id="buildLastSummary"></summary>
           <pre id="buildLastLog"></pre>

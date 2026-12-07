@@ -91,3 +91,43 @@ def test_pinned_switches_back(kiosk_client: TestClient, rig: FakeTapBranch) -> N
     body = kiosk_client.post("/build/pinned").json()
     assert body["ok"] is True
     assert rig.calls[-1][-2:] == ["--pinned", "--detach"]
+
+
+# ── developer mode (#330) ───────────────────────────────────────────────
+
+
+def test_developer_mode_on_and_off(
+    kiosk_client: TestClient, rig: FakeTapBranch
+) -> None:
+    rig.mode_file.unlink()
+    assert kiosk_client.get("/build").json()["data"]["developer_mode"] is False
+    on = kiosk_client.post("/build/developer_on").json()
+    assert on == {"ok": True, "message": "Developer mode on", "data": None}
+    assert rig.mode_file.exists()
+    again = kiosk_client.post("/build/developer_on").json()
+    assert again["message"] == "Already in developer mode"
+    off = kiosk_client.post("/build/developer_off").json()
+    assert off["message"] == "Developer mode off"
+    assert not rig.mode_file.exists()
+
+
+def test_branches_and_switch_answer_403_while_developer_mode_is_off(
+    kiosk_client: TestClient, rig: FakeTapBranch
+) -> None:
+    """A stale page can't switch once the mode is off."""
+    rig.mode_file.unlink()
+    rig.stdout = "dev/foo aaaa\n"
+    branches = kiosk_client.get("/build/branches")
+    switch = kiosk_client.post("/build/switch", json={"branch": "dev/foo"})
+    for res in (branches, switch):
+        assert res.status_code == 403
+        assert res.json()["detail"] == "Developer mode is off."
+    assert rig.calls == []
+
+
+def test_back_to_pinned_works_while_developer_mode_is_off(
+    kiosk_client: TestClient, rig: FakeTapBranch
+) -> None:
+    rig.mode_file.unlink()
+    rig.stdout = "Switching to the pinned build in the background\n"
+    assert kiosk_client.post("/build/pinned").json()["ok"] is True

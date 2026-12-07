@@ -1070,9 +1070,12 @@ async def get_build_branches() -> CommandResultResponse:
     Returns:
         `CommandResultResponse` with ``data["branches"]``, or tapd's
         ``ok=False`` (e.g. the source repository can't be reached).
+        403 while developer mode is off (`_developer_only`).
     """
-    result = await _dispatch_control_request(
-        _control_requests.build_branches(), timeout=_BRANCH_LIST_TIMEOUT
+    result = _developer_only(
+        await _dispatch_control_request(
+            _control_requests.build_branches(), timeout=_BRANCH_LIST_TIMEOUT
+        )
     )
     if result.ok and result.data is not None:
         branches: list[dict[str, str]] = result.data.get("branches") or []
@@ -1092,12 +1095,15 @@ async def build_switch(req: BranchRequest) -> CommandResultResponse:
     Returns:
         `CommandResultResponse`: ``ok=True`` once the switch has started,
         else the refusal (not a ``dev/`` branch, a running protocol, ...).
+        403 while developer mode is off (`_developer_only`).
     """
     if not _is_kiosk_branch(req.branch):
         return CommandResultResponse(
             ok=False, message="The kiosk switches only to dev/ branches."
         )
-    return await _dispatch_control_request(_control_requests.build_switch(req.branch))
+    return _developer_only(
+        await _dispatch_control_request(_control_requests.build_switch(req.branch))
+    )
 
 
 @app.post("/build/pinned", response_model=CommandResultResponse)
@@ -1108,6 +1114,49 @@ async def build_pinned() -> CommandResultResponse:
         `CommandResultResponse`, as `POST /build/switch`.
     """
     return await _dispatch_control_request(_control_requests.build_pinned())
+
+
+@app.post("/build/developer_on", response_model=CommandResultResponse)
+async def developer_on() -> CommandResultResponse:
+    """Turn developer mode on, via `build.developer_on` (issue #330).
+
+    The Settings build line sends this on its seventh tap.
+
+    Returns:
+        `CommandResultResponse`: "Developer mode on", or "Already in
+        developer mode".
+    """
+    return await _dispatch_control_request(_control_requests.developer_mode_on())
+
+
+@app.post("/build/developer_off", response_model=CommandResultResponse)
+async def developer_off() -> CommandResultResponse:
+    """Turn developer mode off, via `build.developer_off` (issue #330).
+
+    Returns:
+        `CommandResultResponse`: "Developer mode off".
+    """
+    return await _dispatch_control_request(_control_requests.developer_mode_off())
+
+
+def _developer_only(result: CommandResultResponse) -> CommandResultResponse:
+    """Answer 403 for tapd's developer-mode refusal (issue #330).
+
+    Consistency for a page opened before the mode went off, not security:
+    anyone at the panel can turn the mode on.
+
+    Args:
+        result: A developer feature's forwarded result.
+
+    Returns:
+        ``result``, unless tapd refused it because developer mode is off.
+
+    Raises:
+        HTTPException: 403 with tapd's message when it did.
+    """
+    if result.data is not None and result.data.get("reason") == "developer_mode_off":
+        raise HTTPException(status_code=403, detail=result.message)
+    return result
 
 
 def _is_kiosk_branch(name: str) -> bool:

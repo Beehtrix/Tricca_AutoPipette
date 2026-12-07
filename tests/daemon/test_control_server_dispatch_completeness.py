@@ -222,6 +222,8 @@ _BUILDER_CALLS: list[tuple[str, tuple[Any, ...]]] = [
     ("build_branches", ()),
     ("build_switch", ("dev/x",)),
     ("build_pinned", ()),
+    ("developer_mode_on", ()),
+    ("developer_mode_off", ()),
 ]
 
 
@@ -271,8 +273,13 @@ def test_builder_method_is_dispatchable(
     builder = getattr(requests, name)
     request = builder(*args)
     # A build switch with no tap-branch, so build.switch can't run the
-    # real one on a machine that has it.
-    server = ControlServer(service, build=BuildSwitch(tool=Path("/nonexistent")))
+    # real one on a machine that has it, and no real developer-mode file.
+    server = ControlServer(
+        service,
+        build=BuildSwitch(
+            tool=Path("/nonexistent"), mode_file=Path("/nonexistent/developer_mode")
+        ),
+    )
 
     try:
         asyncio.run(server._call(request["method"], request.get("params") or {}))

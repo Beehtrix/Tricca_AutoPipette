@@ -98,3 +98,33 @@ def test_branch_reports_a_refusal(shell: RemoteTapShell, rig: FakeTapBranch) -> 
     rig.stderr = "A job is printing. Not restarting tapd.\n"
     shell.onecmd_plus_hooks("branch dev/foo")
     assert "A job is printing" in output(shell)
+
+
+# ── developer mode (#330) ───────────────────────────────────────────────
+
+
+def test_developer_mode_off_hides_the_branch_switch_from_tap_too(
+    shell: RemoteTapShell, rig: FakeTapBranch
+) -> None:
+    shell.onecmd_plus_hooks("developer_mode_off")
+    assert "Developer mode off" in output(shell)
+    assert not rig.mode_file.exists()
+    shell.onecmd_plus_hooks("branch list")
+    shell.onecmd_plus_hooks("branch dev/foo")
+    assert output(shell).count("Developer mode is off.") == 2
+    assert rig.calls == []
+
+
+def test_branch_status_names_developer_mode(
+    shell: RemoteTapShell, rig: FakeTapBranch
+) -> None:
+    shell.onecmd_plus_hooks("branch")
+    assert "Developer mode: on" in output(shell)
+    rig.mode_file.unlink()
+    shell.onecmd_plus_hooks("branch")
+    assert "Developer mode: off" in output(shell)
+
+
+def test_tap_cannot_turn_developer_mode_on(shell: RemoteTapShell) -> None:
+    """Owner decision (#330): only the kiosk's seven taps turn it on."""
+    assert not any("developer_mode_on" in name for name in shell.get_all_commands())

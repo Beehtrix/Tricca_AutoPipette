@@ -29,11 +29,13 @@ def server_with(
 
     tool = tmp_path / "tap-branch"
     tool.touch()
+    (tmp_path / "developer_mode").touch()
     build = BuildSwitch(
         env={"TAP_BUILD_REV": "3985116"},
         runner=runner,
         tool=tool,
         result_file=tmp_path / "last",
+        mode_file=tmp_path / "developer_mode",
     )
     return ControlServer(service, build=build), calls
 
@@ -89,4 +91,16 @@ def test_status_and_branches_still_answer_during_a_run(
     server, _ = server_with(service, tmp_path, stdout="main bbbb\n")
     service._current = RunStatus(status="running", filename="a.pipette")
     assert call(server, REQ.build_status())["ok"] is True
+    assert call(server, REQ.build_branches())["ok"] is True
+
+
+def test_developer_mode_off_and_on(service: AutoPipetteService, tmp_path: Path) -> None:
+    """#330: off hides the branch switch; on brings it back."""
+    server, calls = server_with(service, tmp_path, stdout="dev/foo aaaa\n")
+    assert call(server, REQ.developer_mode_off())["message"] == "Developer mode off"
+    assert call(server, REQ.build_status())["data"]["developer_mode"] is False  # type: ignore[index]
+    refused = call(server, REQ.build_branches())
+    assert refused["data"] == {"reason": "developer_mode_off"}
+    assert calls == []
+    assert call(server, REQ.developer_mode_on())["message"] == "Developer mode on"
     assert call(server, REQ.build_branches())["ok"] is True

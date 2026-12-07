@@ -1,5 +1,5 @@
-"""Real-browser coverage of `build.js`: the dev-build marker and the Settings
-branch switch (issue #329, ADR-0003).
+"""Real-browser coverage of `build.js`: the dev-build marker, the Settings
+branch switch (issue #329, ADR-0003) and developer mode (issue #330).
 
 tapd's `BuildSwitch` runs a fake `tap-branch` (`support/fake_tap_branch.py`),
 so a switch is only recorded, never run.
@@ -107,13 +107,13 @@ def test_switch_asks_first_then_starts_the_switch(
     expect(page.locator("#buildBranchSelect option")).to_have_count(2)
     page.select_option("#buildBranchSelect", "dev/bar")
     page.click("#buildSwitchBtn")
-    question = page.locator("#settingsBuild .confirm-question")
+    question = page.locator("#settingsDeveloper .confirm-question")
     expect(question).to_contain_text("Switch to dev/bar (0123456)?")
     expect(question).to_contain_text("Blank for about 20 s.")
     assert not any("--detach" in call for call in rig.calls)
 
     rig.stdout = "Switching to branch dev/bar in the background\n"
-    page.click("#settingsBuild .confirm-yes")
+    page.click("#settingsDeveloper .confirm-yes")
     expect(page.locator("#noticeLine")).to_contain_text("Switching to dev/bar")
     assert rig.calls[-1][-2:] == ["--detach", "dev/bar"]
 
@@ -164,3 +164,80 @@ def test_off_a_rig_switching_is_not_offered(
     open_settings(page, live_kiosk_server)
     expect(page.locator("#buildAbout")).to_contain_text("not available")
     expect(page.locator("#buildControls")).to_be_hidden()
+
+
+# ── developer mode (#330) ───────────────────────────────────────────────
+
+
+def tap_about(page: Page, times: int) -> None:
+    for _ in range(times):
+        page.click("#buildAbout")
+
+
+def test_while_off_the_developer_card_is_hidden(
+    page: Page, live_kiosk_server: LiveKioskServer, rig: FakeTapBranch
+) -> None:
+    rig.mode_file.unlink()
+    open_settings(page, live_kiosk_server)
+    expect(page.locator("#buildAbout")).to_have_text("Build: pinned 3985116")
+    expect(page.locator("#settingsDeveloper")).to_be_hidden()
+    assert not any("--list" in call for call in rig.calls)
+
+
+def test_seven_taps_turn_developer_mode_on(
+    page: Page, live_kiosk_server: LiveKioskServer, rig: FakeTapBranch
+) -> None:
+    rig.mode_file.unlink()
+    open_settings(page, live_kiosk_server)
+    notice = page.locator("#noticeLine")
+    tap_about(page, 2)
+    expect(notice).to_have_text("")
+    tap_about(page, 1)
+    expect(notice).to_have_text("4 taps from developer mode")
+    tap_about(page, 3)
+    expect(notice).to_have_text("1 tap from developer mode")
+    expect(page.locator("#settingsDeveloper")).to_be_hidden()
+    tap_about(page, 1)
+    expect(notice).to_have_text("Developer mode on")
+    expect(page.locator("#settingsDeveloper")).to_be_visible()
+    expect(page.locator("#buildBranchSelect option")).to_have_count(2)
+    assert rig.mode_file.exists()
+
+    tap_about(page, 1)
+    expect(notice).to_have_text("Already in developer mode")
+
+
+def test_slow_taps_start_the_count_again(
+    page: Page, live_kiosk_server: LiveKioskServer, rig: FakeTapBranch
+) -> None:
+    rig.mode_file.unlink()
+    page.clock.install()
+    open_settings(page, live_kiosk_server)
+    tap_about(page, 6)
+    expect(page.locator("#noticeLine")).to_have_text("1 tap from developer mode")
+    page.clock.fast_forward(2500)
+    tap_about(page, 1)
+    expect(page.locator("#settingsDeveloper")).to_be_hidden()
+    assert not rig.mode_file.exists()
+
+
+def test_the_switch_turns_developer_mode_off(
+    page: Page, live_kiosk_server: LiveKioskServer, rig: FakeTapBranch
+) -> None:
+    open_settings(page, live_kiosk_server)
+    expect(page.locator("#settingsDeveloper")).to_be_visible()
+    page.click("#developerModeSwitch")
+    expect(page.locator("#noticeLine")).to_have_text("Developer mode off")
+    expect(page.locator("#settingsDeveloper")).to_be_hidden()
+    assert not rig.mode_file.exists()
+
+
+def test_back_to_pinned_shows_while_developer_mode_is_off(
+    page: Page, live_kiosk_server: LiveKioskServer, rig: FakeTapBranch
+) -> None:
+    rig.mode_file.unlink()
+    rig.env.update(TAP_BRANCH="dev/foo", TAP_BRANCH_REV="ddc8d81")
+    open_settings(page, live_kiosk_server)
+    expect(page.locator("#devBuildBar")).to_be_visible()
+    expect(page.locator("#buildPinnedBtn")).to_be_visible()
+    expect(page.locator("#settingsDeveloper")).to_be_hidden()

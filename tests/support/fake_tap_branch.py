@@ -32,6 +32,9 @@ class FakeTapBranch:
         self.result_file = tmp_path / "last"
         self.tool = tmp_path / "tap-branch"
         self.tool.touch()
+        # Developer mode (#330) starts on, so the branch switch answers.
+        self.mode_file = tmp_path / "developer_mode"
+        self.mode_file.touch()
 
     def run(self, argv: list[str]) -> subprocess.CompletedProcess[str]:
         """Record ``argv`` and answer with the set output.
@@ -54,5 +57,9 @@ class FakeTapBranch:
             The switch.
         """
         return BuildSwitch(
-            env=self.env, runner=self.run, tool=self.tool, result_file=self.result_file
+            env=self.env,
+            runner=self.run,
+            tool=self.tool,
+            result_file=self.result_file,
+            mode_file=self.mode_file,
         )

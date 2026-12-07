@@ -27,7 +27,9 @@ from tricca_autopipette.daemon.control_requests import ControlRequests
 #   user-invocable command (see CLAUDE.md's daemon.identify note, issue #53).
 # - "command" is the kiosk's command entry: one typed line. tap is a command
 #   line already, so each allowed command is its own tap command.
-_NO_COMMAND_BY_DESIGN = frozenset({"command", "identify"})
+# `developer_mode_on`: owner decision (#330), seven taps on the kiosk's build
+# line are the only way to turn developer mode on; `tap` can only turn it off.
+_NO_COMMAND_BY_DESIGN = frozenset({"command", "identify", "developer_mode_on"})
 
 # ControlRequests builder name -> the `do_<name>` command on RemoteTapShell
 # that reaches it. Most are 1:1 (`move` -> `do_move`); the rest are listed
@@ -116,6 +118,7 @@ _BUILDER_TO_COMMAND: dict[str, str] = {
     "build_branches": "branch",
     "build_switch": "branch",
     "build_pinned": "branch",
+    "developer_mode_off": "developer_mode_off",
 }
 
 

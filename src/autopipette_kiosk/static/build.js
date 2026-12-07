@@ -18,8 +18,20 @@
 //
 // The marker is re-checked whenever the connection to tapd comes back, so a
 // browser that isn't the kiosk's own (an SSH tunnel) follows a switch too.
+//
+// Developer mode (issue #330): the branch list and Switch sit in a
+// "Developer" card, hidden entirely while the mode is off. Tapping the
+// About card's build line seven times, each within 2 s of the last, turns it
+// on (from the 3rd tap the notice line counts down); the card's switch turns
+// it off. tapd keeps the mode (`developer_mode` in `GET /build`), so it
+// survives reloads and restarts; nothing is kept in the browser. The marker
+// and Back to pinned show whatever the mode.
 const BuildSwitch = (() => {
   const SEEN_KEY = 'buildResultSeen';
+  const TAPS_TO_UNLOCK = 7;
+  const TAP_GAP_MS = 2000;
+  let taps = 0;
+  let lastTap = 0;
   let status = null; // the last GET /build data
   let switching = null; // {before} while waiting on a switch we started
 
@@ -97,6 +109,8 @@ const BuildSwitch = (() => {
     document.getElementById('buildAbout').textContent = `Build: ${summary}`;
     document.getElementById('buildPinnedRow').hidden = !onBranch;
     document.getElementById('buildControls').hidden = !status.available;
+    document.getElementById('settingsDeveloper').hidden = !status.developer_mode;
+    document.getElementById('developerModeSwitch').checked = true;
     if (!status.available) {
       document.getElementById('buildAbout').textContent +=
         ' · Switching branches is not available on this machine.';
@@ -147,6 +161,7 @@ const BuildSwitch = (() => {
     }
     if (!result.ok) {
       feedback(resultText(result), true);
+      refreshStatus(); // developer mode may have gone off (a 403)
       return;
     }
     const branches = result.data.branches;
@@ -186,6 +201,7 @@ const BuildSwitch = (() => {
     if (!result.ok) {
       feedback(resultText(result), true);
       App.notice(resultText(result), { error: true });
+      refreshStatus(); // developer mode may have gone off (a 403)
       return;
     }
     switching = { before: status };
@@ -212,6 +228,55 @@ const BuildSwitch = (() => {
     start('/build/pinned', {}, 'the pinned build');
   }
 
+  // ── developer mode (issue #330) ─────────────────────────────────────
+  async function post(url) {
+    return fetchJSON(url, { method: 'POST' });
+  }
+
+  async function onAboutTap() {
+    const now = Date.now();
+    taps = now - lastTap <= TAP_GAP_MS ? taps + 1 : 1;
+    lastTap = now;
+    if (status && status.developer_mode) {
+      taps = 0;
+      App.notice('Already in developer mode');
+      return;
+    }
+    const left = TAPS_TO_UNLOCK - taps;
+    if (left > 0) {
+      if (taps >= 3) App.notice(`${left} ${left === 1 ? 'tap' : 'taps'} from developer mode`);
+      return;
+    }
+    taps = 0;
+    let result;
+    try {
+      result = await post('/build/developer_on');
+    } catch (e) {
+      App.notice(e.message, { error: true });
+      return;
+    }
+    App.notice(resultText(result), { error: !result.ok });
+    if (!result.ok) return;
+    await refreshStatus();
+    refreshBranches();
+  }
+
+  async function turnDeveloperModeOff() {
+    const toggle = document.getElementById('developerModeSwitch');
+    let result;
+    try {
+      result = await post('/build/developer_off');
+    } catch (e) {
+      result = { ok: false, message: e.message };
+    }
+    App.notice(resultText(result), { error: !result.ok });
+    if (!result.ok) {
+      toggle.checked = true;
+      return;
+    }
+    refreshStatus();
+  }
+
   function init() {
     App.confirmTap(document.getElementById('buildSwitchBtn'), {
       question: () => {
@@ -227,6 +292,10 @@ const BuildSwitch = (() => {
       });
     }
     document.getElementById('buildRefreshBtn').addEventListener('click', refreshBranches);
+    document.getElementById('buildAbout').addEventListener('click', onAboutTap);
+    document.getElementById('developerModeSwitch').addEventListener('change', e => {
+      if (!e.target.checked) turnDeveloperModeOff();
+    });
     // tapd restarts on a switch: re-check when the kiosk's link to it is
     // back (`html.disconnected` cleared, issue #273).
     const root = document.documentElement;
@@ -242,9 +311,9 @@ const BuildSwitch = (() => {
   document.addEventListener('DOMContentLoaded', init);
 
   // Called by settings.js when the Settings page opens.
-  function onSettingsShow() {
-    refreshStatus();
-    refreshBranches();
+  async function onSettingsShow() {
+    await refreshStatus();
+    if (status && status.developer_mode) refreshBranches();
   }
 
   return { onSettingsShow, refreshStatus };
