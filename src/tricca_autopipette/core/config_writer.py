@@ -278,10 +278,10 @@ def _model_defines(model: type[BaseModel], parts: list[str]) -> bool:
 #: acceleration floors sit well below anything shipped, slow enough for
 #: bring-up, but rule out a near-zero value that makes one move take minutes.
 HIGH_RISK_BOUNDS: dict[tuple[type[BaseModel], str], tuple[float, float]] = {
-    (GantryKinematics, "speed_xy"): (100, 38000),  # mm/min
+    (GantryKinematics, "speed_xy"): (100, 39000),  # mm/min
     (GantryKinematics, "speed_z"): (100, 12000),  # mm/min
     (GantryKinematics, "speed_max"): (100, 99999),  # mm/min
-    (GantryKinematics, "jog_speed_xy"): (100, 38000),  # mm/min
+    (GantryKinematics, "jog_speed_xy"): (100, 39000),  # mm/min
     (GantryKinematics, "jog_speed_z"): (100, 12000),  # mm/min
     (GantryKinematics, "plate_jog_speed"): (100, 6000),  # mm/min
     (GantryKinematics, "accel_xy"): (100, 40000),  # mm/s²
@@ -316,6 +316,7 @@ HIGH_RISK_BOUNDS: dict[tuple[type[BaseModel], str], tuple[float, float]] = {
     # lead; `high_risk_bounds` scales them by the pipette's own lead.
     (PipetteSyringeKinematics, "speed_aspirate"): (0.25, 50),  # mm/s
     (PipetteSyringeKinematics, "speed_dispense"): (0.25, 50),  # mm/s
+    (PipetteSyringeKinematics, "speed_air_gap"): (0.25, 50),  # mm/s
     (PipetteSyringeKinematics, "speed_home"): (0.25, 50),  # mm/s
     (PipetteSyringeKinematics, "speed_home_slow"): (0.25, 50),  # mm/s
     # The re-approach budget is twice this; a few mm clears any switch.
@@ -348,6 +349,7 @@ BASE_LEAD_MM = 2.0
 _LEAD_SCALED_BOUNDS = frozenset({
     (PipetteSyringeKinematics, "speed_aspirate"),
     (PipetteSyringeKinematics, "speed_dispense"),
+    (PipetteSyringeKinematics, "speed_air_gap"),
     (PipetteSyringeKinematics, "speed_home"),
     (PipetteSyringeKinematics, "speed_home_slow"),
     (PipetteSyringeKinematics, "accel_home"),

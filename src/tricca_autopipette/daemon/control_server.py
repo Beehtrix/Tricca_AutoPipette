@@ -48,6 +48,7 @@ from tricca_autopipette.commands.tap_cmd_parsers import (
     WaitArgs,
 )
 from tricca_autopipette.daemon.build_switch import BuildSwitch
+from tricca_autopipette.daemon.control_requests import DEFAULT_HOST, DEFAULT_PORT
 from tricca_autopipette.daemon.service import (
     AutoPipetteService,
     CommandResult,
@@ -55,9 +56,6 @@ from tricca_autopipette.daemon.service import (
 )
 
 logger = logging.getLogger(__name__)
-
-DEFAULT_HOST = "127.0.0.1"
-DEFAULT_PORT = 8765
 
 
 @dataclasses.dataclass(frozen=True)
@@ -114,6 +112,7 @@ _RPC_DISPATCH: dict[str, _RpcCommand] = {
     "config.set": _RpcCommand(SetArgs, AutoPipetteService.set),
     "config.coor": _RpcCommand(CoorArgs, AutoPipetteService.coor),
     "config.plate": _RpcCommand(PlateArgs, AutoPipetteService.plate),
+    "config.reset_dip": _RpcCommand(ResetPlateArgs, AutoPipetteService.reset_dip),
     "config.reset_plate": _RpcCommand(ResetPlateArgs, AutoPipetteService.reset_plate),
     "config.reset_plates": _RpcCommand(None, AutoPipetteService.reset_plates),
     "config.del_loc": _RpcCommand(DelLocArgs, AutoPipetteService.del_loc),

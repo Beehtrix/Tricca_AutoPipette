@@ -110,7 +110,7 @@ from tricca_autopipette.core.pipette_models import (
     SystemConfig,
     TipState,
 )
-from tricca_autopipette.core.plates import Plate, PlateParams
+from tricca_autopipette.core.plates import Plate, PlateParams, TipBox
 from tricca_autopipette.core.splits import parse_splits_spec
 from tricca_autopipette.core.traversal import parse_well_ranges, well_id_to_rc
 from tricca_autopipette.core.volume_converter import VolumeConverter
@@ -452,9 +452,15 @@ def refuse_print_during_run(
     return wrapper
 
 
+def _reset_wells_dip(plate: Plate) -> None:
+    """Set every well of ``plate`` back to its ``dip_top`` (issue #323)."""
+    for well in plate.wells:
+        well.dip_curr = well.dip_top
+
+
 #: Commands the kiosk's command entry (`AutoPipetteService.command`) may run:
-#: motion, tips and pipetting. Config edits, file writes, raw G-code, triggers
-#: and `break` stay `tap` and protocol-file only.
+#: motion, tips, pipetting and `reset_dip`. Config edits, file writes, raw
+#: G-code, triggers and `break` stay `tap` and protocol-file only.
 _KIOSK_COMMANDS = frozenset({
     "init",
     "home",
@@ -470,6 +476,7 @@ _KIOSK_COMMANDS = frozenset({
     "eject_tip",
     "dispose_tip",
     "change_tip",
+    "reset_dip",
     "vol_to_mm",
 })
 
@@ -2311,6 +2318,44 @@ class AutoPipetteService:
             ),
         )
 
+    def _reset_dip_trackers(self) -> None:
+        """Reset every non-tipbox plate well's ``dip_curr`` to ``dip_top``.
+
+        The cylinder dip strategy advances ``dip_curr`` toward ``dip_btm`` as
+        liquid is removed. Every run assumes fresh stocks, so that depth must
+        not carry over from a previous run. Tipboxes are skipped (they track
+        real consumed-tip state).
+        """
+        loc_mgr = self._autopipette.location_manager
+        for location in loc_mgr.locations.values():
+            if isinstance(location, Plate) and not isinstance(location, TipBox):
+                _reset_wells_dip(location)
+
+    def reset_dip(self, args: ResetPlateArgs) -> CommandResult:
+        """Reset one plate's wells' dip tracker back to ``dip_top``.
+
+        Manual/debug counterpart of the automatic reset at protocol start.
+
+        Args:
+            args: Name of the plate (or singleton well plate) to reset.
+
+        Returns:
+            Result describing the reset, or ``ok=False`` if the name doesn't
+            exist or isn't a non-tipbox plate.
+        """
+        loc_mgr = self._autopipette.location_manager
+        if not loc_mgr.has_location(args.name):
+            return CommandResult(ok=False, message=f"Location '{args.name}' not found.")
+        location = loc_mgr.locations[args.name]
+        if not isinstance(location, Plate) or isinstance(location, TipBox):
+            return CommandResult(
+                ok=False, message=f"'{args.name}' is not a well plate."
+            )
+        _reset_wells_dip(location)
+        return CommandResult(
+            ok=True, message=f"Reset '{args.name}' dip tracker to dip_top."
+        )
+
     def reset_plate(self, args: ResetPlateArgs) -> CommandResult:
         """Reset a specific plate's current position to the origin well.
 
@@ -4103,7 +4148,8 @@ class AutoPipetteService:
     ) -> Generator[None]:
         """Snapshot deck/pipette state, restoring it depending on the outcome.
 
-        Captures five things a protocol replay can advance: the
+        Captures six things a protocol replay can advance: every plate
+        well's cylinder dip tracker (``Well.dip_curr``, issue #323), the
         compile-time drawer-position model
         (``LocationManager.drawer_positions``, issue #142), which
         locations/tipboxes are registered at all
@@ -4158,6 +4204,14 @@ class AutoPipetteService:
         membership_snapshot = location_manager.snapshot_membership()
         tip_presence_snapshot = tipbox_manager.snapshot()
         cursor_snapshot = location_manager.snapshot_cursors()
+        # Each well's cylinder dip tracker (issue #323); membership is
+        # restored first, so these are the original well objects.
+        dip_snapshot = [
+            (well, well.dip_curr)
+            for location in location_manager.locations.values()
+            if isinstance(location, Plate)
+            for well in location.wells
+        ]
         drawer_positions_snapshot = dict(location_manager.drawer_positions)
         state = autopipette.state
         pipette_state_snapshot = (
@@ -4189,6 +4243,8 @@ class AutoPipetteService:
             location_manager.restore_membership(membership_snapshot)
             tipbox_manager.restore(tip_presence_snapshot)
             location_manager.restore_cursors(cursor_snapshot)
+            for well, dip_curr in dip_snapshot:
+                well.dip_curr = dip_curr
             location_manager.drawer_positions = drawer_positions_snapshot
 
             tip_state, tip_origin, has_liquid, active_liquid = pipette_state_snapshot
@@ -4330,6 +4386,7 @@ class AutoPipetteService:
                 # Seed the stage-2 plunger model once, at protocol start.
                 self._sync_plunger()
                 self._seed_drawer_model()
+                self._reset_dip_trackers()
                 for line in commands:
                     self._dispatch_protocol_line(line)
                 # Held from here until the upload has started the print, so
@@ -4603,6 +4660,7 @@ class AutoPipetteService:
             ):
                 self._sync_plunger()
                 self._seed_drawer_model()
+                self._reset_dip_trackers()
                 interlock = self._interlock_model()
                 boxes = self._autopipette.location_manager.tipbox_manager.boxes
                 left = {name: box.remaining for name, box in boxes.items()}
@@ -5384,6 +5442,9 @@ _LINE_DISPATCH: dict[str, _LineCommand] = {
     "coor": _LineCommand(TAPCmdParsers.parser_coor, CoorArgs, AutoPipetteService.coor),
     "plate": _LineCommand(
         TAPCmdParsers.parser_plate, PlateArgs, AutoPipetteService.plate
+    ),
+    "reset_dip": _LineCommand(
+        TAPCmdParsers.parser_reset_dip, ResetPlateArgs, AutoPipetteService.reset_dip
     ),
     "reset_plate": _LineCommand(
         TAPCmdParsers.parser_reset_plate, ResetPlateArgs, AutoPipetteService.reset_plate
