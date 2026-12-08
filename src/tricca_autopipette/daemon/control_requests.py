@@ -45,6 +45,11 @@ from tricca_autopipette.commands.tap_cmd_parsers import (
 )
 from tricca_autopipette.moonraker.moonraker_requests import JsonRpcRequestBuilder
 
+# Here rather than in control_server so `tap` can read them without loading
+# the daemon side (issue #327).
+DEFAULT_HOST = "127.0.0.1"
+DEFAULT_PORT = 8765
+
 
 class ControlRequests(JsonRpcRequestBuilder):
     """JSON-RPC request builder for the ``tapd`` control-plane protocol."""
