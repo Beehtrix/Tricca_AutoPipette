@@ -372,6 +372,20 @@ Options:
                         Column-to-column spacing in mm (default: 9.0)
 ```
 
+### `reset_dip`
+
+```
+Usage: reset_dip [-h] name
+
+Reset a plate's cylinder dip tracker to dip_top.
+
+Positional Arguments:
+  name        Plate or singleton name
+
+Options:
+  -h, --help  show this help message and exit
+```
+
 ### `reset_plate`
 
 ```

@@ -153,6 +153,7 @@ _BUILDER_CALLS: list[tuple[str, tuple[Any, ...]]] = [
             ),
         ),
     ),
+    ("reset_dip", (ResetPlateArgs(name="p"),)),
     ("reset_plate", (ResetPlateArgs(name="p"),)),
     ("reset_plates", ()),
     ("del_loc", (DelLocArgs(name="bench"),)),

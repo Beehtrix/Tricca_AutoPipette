@@ -295,6 +295,17 @@ class ControlRequests(JsonRpcRequestBuilder):
         """
         return self.gen_request("config.plate", dataclasses.asdict(args))
 
+    def reset_dip(self, args: ResetPlateArgs) -> dict[str, Any]:
+        """Build a request to reset a plate's well dip trackers to dip_top.
+
+        Args:
+            args: Name of the plate to reset.
+
+        Returns:
+            Request to reset the plate's dip trackers.
+        """
+        return self.gen_request("config.reset_dip", dataclasses.asdict(args))
+
     def reset_plate(self, args: ResetPlateArgs) -> dict[str, Any]:
         """Build a request to reset a plate's position to its origin well.
 
