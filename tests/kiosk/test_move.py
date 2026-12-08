@@ -515,7 +515,54 @@ def test_a_paused_run_refuses_home_and_moves(
     response = kiosk_client_with_moonraker.post(path, json=body)
 
     assert response.status_code == 409
-    assert "a.pipette" in response.json()["detail"]
+    detail = response.json()["detail"]
+    assert "a.pipette" in detail
+    # Issue #283: the daemon's message alone, no dict or type name.
+    assert "RunAlreadyActiveError" not in detail
+    assert "{" not in detail
     client = service.client
     assert isinstance(client, FakeWebSocketClient)
     assert client.uploaded_files == []
+
+
+class TestDaemonErrorText:
+    """Issue #283: the kiosk shows the daemon error's message, nothing else."""
+
+    def test_not_homed_shows_only_the_message(self, kiosk_client: TestClient) -> None:
+        response = kiosk_client.post("/move_rel", json={"x": 1.0, "y": 0.0, "z": 0.0})
+
+        assert response.status_code == 409
+        assert response.json()["detail"] == (
+            "Pipette not homed. Home the machine first."
+        )
+
+    def test_an_unrecognized_error_says_something_went_wrong(
+        self,
+        kiosk_client: TestClient,
+        live_control_plane: LiveControlPlane,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        _set_homed(live_control_plane)
+        ap = live_control_plane.service._autopipette
+        with patch.object(ap, "move_axes", side_effect=OSError("disk gone")):
+            response = kiosk_client.post("/move", json={"x": 1.0})
+
+        assert response.status_code == 500
+        assert response.json()["detail"] == "Something went wrong: disk gone"
+        assert "OSError" in caplog.text
+
+    def test_a_timeout_says_something_went_wrong(
+        self, kiosk_client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        client = kiosk_main._control_client
+        assert client is not None
+
+        def time_out(*_args: object, **_kwargs: object) -> None:
+            raise TimeoutError("no reply from tapd")
+
+        monkeypatch.setattr(client, "send_jsonrpc", time_out)
+
+        response = kiosk_client.post("/home")
+
+        assert response.status_code == 500
+        assert response.json()["detail"] == "Something went wrong: no reply from tapd"
