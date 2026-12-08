@@ -3,6 +3,8 @@
 // The session (targets, commanded travel, masses, which step is due) lives
 // in the daemon; this page only shows `data.step` and posts the one action
 // that step allows, so a reload or a tab switch resumes where it left off.
+// That action sits at the top of the page; the help (collapsed) and the
+// points table follow it, so it fits the 800x480 panel (issue #288).
 // While a run holds the config lock, or Klipper isn't ready, every control
 // is disabled and the banner says which (App.lockReason).
 (() => {
@@ -53,6 +55,7 @@
   function render(preview) {
     $('calSetup').hidden = session.active;
     $('calSession').hidden = !session.active;
+    $('calPointsTable').hidden = !session.active;
     if (!session.active) { applyLock(); return; }
 
     const n = session.targets_ul.length;
@@ -157,7 +160,10 @@
     $('calMassInput').addEventListener('keydown', e => { if (e.key === 'Enter') record(); });
     $('calPreviewBtn').addEventListener('click', () => act('POST', '/calibrate/preview'));
     $('calCommitBtn').addEventListener('click', () => act('POST', '/calibrate/commit'));
-    $('calAbortBtn').addEventListener('click', () => act('POST', '/calibrate/abort'));
+    App.confirmTap($('calAbortBtn'), {
+      question: 'Abort calibration?', yes: 'Yes, abort', no: 'Keep going',
+      onYes: () => act('POST', '/calibrate/abort'),
+    });
   });
 
   App.registerPage('calibrate', { onShow });

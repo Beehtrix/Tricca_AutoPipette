@@ -865,6 +865,9 @@ html.dev-build main { padding-bottom: 56px; }
 
 /* ── Calibrate page ─────────────────────────────────────────────────────── */
 .cal-panel { width: 100%; }
+.cal-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
+.cal-help summary { line-height: var(--tap); cursor: pointer; }
+.cal-actions .confirm-group { flex-wrap: wrap; }
 .cal-actions { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
 .cal-actions .settings-field-line .btn { width: auto; }
 .cal-points { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: var(--text-sm); }
