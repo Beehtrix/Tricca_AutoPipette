@@ -348,6 +348,15 @@ class TestHighRiskBounds:
         with pytest.raises(ValueError, match="accel_z"):
             set_config_value("gantry", "default_gantry.json", "accel_z", 1e9)
 
+    @pytest.mark.parametrize("key", ["speed_xy", "jog_speed_xy"])
+    def test_the_xy_speed_ceiling_is_tysons_39000(self, roots: Roots, key: str) -> None:
+        # Issue #310: Tyson runs speed_xy 39000 mm/min.
+        path = set_config_value("gantry", "default_gantry.json", key, 39000)
+        assert _read(path)[key] == 39000
+
+        with pytest.raises(ValueError, match=rf"{key} = .* outside"):
+            set_config_value("gantry", "default_gantry.json", key, 39001)
+
     @pytest.mark.parametrize("value", [10, 1e6])
     def test_the_plate_jog_speed_is_bounded(self, roots: Roots, value: float) -> None:
         # A new key, so it also proves GantryKinematics defines it (issue #215).
