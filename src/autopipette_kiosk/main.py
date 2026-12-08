@@ -90,6 +90,9 @@ class RunStatus(BaseModel):
 
     status: Literal["idle", "running", "done", "error"]
     message: str = ""
+    # The protocol's path under protocols/, as `protocols.list` gives it, for
+    # the run in progress or the last one; None before any run (issue #275).
+    filename: str | None = None
     # Klipper has the print paused, at a `break` or an empty tipbox.
     paused: bool = False
     # How far through its G-code the print is, 0 to 1; None before it starts.
@@ -539,6 +542,7 @@ async def run_protocol(req: RunRequest) -> RunStatus:
     return RunStatus(
         status=result.get("status", "running"),
         message=result.get("message", ""),
+        filename=result.get("filename"),
     )
 
 
@@ -824,6 +828,7 @@ async def _run_control(request: dict[str, Any]) -> RunStatus:
     return RunStatus(
         status=result.get("status", "running"),
         message=result.get("message", ""),
+        filename=result.get("filename"),
         paused=bool(result.get("paused")),
         progress=result.get("progress"),
         started=bool(result.get("started")),
@@ -1385,6 +1390,7 @@ def _on_run_status_notification(params: Any) -> None:  # ruff:ignore[any-type]
     _current_run = RunStatus(
         status=notification.get("status", "idle"),
         message=notification.get("message", ""),
+        filename=notification.get("filename"),
         paused=bool(notification.get("paused")),
         progress=notification.get("progress"),
         started=bool(notification.get("started")),

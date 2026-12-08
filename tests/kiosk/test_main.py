@@ -827,6 +827,21 @@ class TestRunResumeAndCancel:
 
             assert ws.receive_json()["started"] is True
 
+    def test_the_protocol_filename_reaches_the_browser(
+        self, kiosk_client: TestClient
+    ) -> None:
+        # Issue #275: the Run page names the run after a reload.
+        with kiosk_client.websocket_connect("/ws/status") as ws:
+            assert ws.receive_json()["filename"] is None
+
+            kiosk_main._on_run_status_notification({
+                "status": "done",
+                "message": "Protocol completed successfully",
+                "filename": "examples/a.pipette",
+            })
+
+            assert ws.receive_json()["filename"] == "examples/a.pipette"
+
     def test_a_failed_immediate_job_reaches_the_browser(
         self, kiosk_client: TestClient
     ) -> None:
@@ -925,6 +940,7 @@ class TestStatusEndpoint:
         assert response.json() == {
             "status": "idle",
             "message": "",
+            "filename": None,
             "paused": False,
             "progress": None,
             "started": False,
@@ -954,6 +970,7 @@ class TestWebSocketStatusBroadcast:
         assert payload == {
             "status": "idle",
             "message": "",
+            "filename": None,
             "paused": False,
             "progress": None,
             "started": False,

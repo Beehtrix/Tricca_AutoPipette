@@ -260,6 +260,25 @@ class TestRunLifecycleAlerts:
         assert "Usage: run <filename>" in capsys.readouterr().err
 
 
+class TestRunStatusNamesTheProtocol:
+    """``run_status`` names the protocol, as the kiosk does (issue #275)."""
+
+    def test_a_finished_run_is_named(
+        self, shell: RemoteTapShell, live_control_plane: LiveControlPlane
+    ) -> None:
+        live_control_plane.service._current = RunStatus(
+            status="done",
+            message="Protocol completed successfully",
+            filename="examples/a.pipette",
+        )
+
+        shell.onecmd_plus_hooks("run_status")
+
+        assert "done: Protocol completed successfully (examples/a.pipette)" in _output(
+            shell
+        )
+
+
 class TestPausedRunAlert:
     """A paused run's ``notify_run_status`` reaches ``tap`` as an alert."""
 

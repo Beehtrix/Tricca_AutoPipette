@@ -15,6 +15,9 @@
 (() => {
   let selected = null; // highlighted on the Protocols page
   let loaded = null;   // on the Run page, what Run starts
+  // Loaded since the last run started: the Run page names that instead of
+  // the run tapd reports (issue #275).
+  let loadedSinceRun = false;
   let protocols = [];
   let folder = '';
 
@@ -129,8 +132,8 @@
   document.getElementById('loadBtn').addEventListener('click', async () => {
     if (!selected || blocked(App.getStatus())) return;
     loaded = selected;
+    loadedSinceRun = true;
     const seq = ++loadSeq;
-    document.getElementById('runProtocolName').textContent = stem(loaded);
     const card = document.getElementById('protocolInfoCard');
     const desc = document.getElementById('protocolInfoDescription');
     const tipsEl = document.getElementById('protocolInfoTips');
@@ -293,7 +296,7 @@
     const label = document.getElementById('progressLabel');
     const p = data.progress;
     const known = active && typeof p === 'number';
-    bar.hidden = !active;
+    document.getElementById('runProgress').hidden = !active;
     if (known) bar.value = Math.floor(p * 100);
     else bar.removeAttribute('value'); // indeterminate
     if (!active) eta = null;
@@ -338,6 +341,7 @@
       showIcon(App.describeStatus('error').icon);
     }
     icon.classList.toggle('spinning', active && !paused);
+    renderName(data, active);
     renderProgress(data, active);
 
     document.getElementById('runBtnLabel').textContent =
@@ -350,6 +354,20 @@
     document.getElementById('cancelBtn').disabled = !active;
     // Loading another protocol mid-run would relabel the Run page.
     document.getElementById('loadBtn').disabled = blocked(data) || !selected;
+  }
+
+  // The run in progress, else the last run (its outcome is on the status
+  // card) until another protocol is loaded; tapd reports its file, so this
+  // survives a reload and names a run started from tap (issue #275).
+  function renderName(data, active) {
+    if (active) loadedSinceRun = false;
+    const name = !loadedSinceRun && data.filename ? data.filename : loaded;
+    const el = document.getElementById('runProtocolName');
+    el.textContent = name ? stem(name) : 'Load one from the Protocols tab';
+    el.classList.toggle('placeholder', !name);
+    // The info cards describe what was loaded, not another run.
+    ['protocolInfoCard', 'protocolInfoError'].forEach(id =>
+      document.getElementById(id).classList.toggle('stale', name !== loaded));
   }
 
   // ── deck camera (issue #242) ───────────────────────────────────────────
