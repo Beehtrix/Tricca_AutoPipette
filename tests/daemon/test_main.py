@@ -38,7 +38,7 @@ from tricca_autopipette.core.pipette_constants import (
     LocalConfigRoots,
 )
 from tricca_autopipette.daemon import main as main_module
-from tricca_autopipette.daemon.control_server import DEFAULT_HOST, DEFAULT_PORT
+from tricca_autopipette.daemon.control_requests import DEFAULT_HOST, DEFAULT_PORT
 
 
 def _base_args(**overrides: Any) -> argparse.Namespace:
