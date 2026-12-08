@@ -276,8 +276,8 @@ class NotHomedError(AutoPipetteError):
 
     Example:
         Raised by ``service.move(MoveArgs(x=10, y=10, z=10))`` before
-        the pipette has been homed, e.g. "Command 'move' blocked —
-        pipette not homed. Run 'init' or 'home all' first."
+        the pipette has been homed: "Pipette not homed. Home the machine
+        first."
     """
 
     def __init__(self, command_name: str, reason: str = "pipette not homed") -> None:
@@ -288,7 +288,6 @@ class NotHomedError(AutoPipetteError):
             reason: Why the pipette counts as unhomed.
         """
         self.command_name = command_name
-        super().__init__(
-            f"Command '{command_name}' blocked — {reason}. "
-            "Run 'init' or 'home all' first."
-        )
+        # Client-neutral advice (issue #283): the kiosk has a Home button,
+        # `tap` has `init`/`home all`.
+        super().__init__(f"{reason[:1].upper()}{reason[1:]}. Home the machine first.")

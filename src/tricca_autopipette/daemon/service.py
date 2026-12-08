@@ -931,8 +931,8 @@ class AutoPipetteService:
             # database thought, so those boxes are now assumed full.
             logger.warning(
                 "Tipbox(es) %s were reconfigured since their state was saved; "
-                "treating them as full. Run 'tips' to check, 'set_tips' to "
-                "correct.",
+                "treating them as full. Check the tip inventory and correct "
+                "it.",
                 ", ".join(skipped),
             )
 
@@ -1746,7 +1746,7 @@ class AutoPipetteService:
 
         if autopipette.state.tip_state != TipState.ATTACHED:
             return CommandResult(
-                ok=False, message="No tip attached. Use 'next_tip' first."
+                ok=False, message="No tip attached. Pick up a tip first."
             )
         if args.vol_ul <= 0:
             return CommandResult(ok=False, message="Volume must be greater than zero.")
@@ -1794,9 +1794,7 @@ class AutoPipetteService:
         autopipette = self._autopipette
 
         if not autopipette.state.has_liquid:
-            return CommandResult(
-                ok=False, message="No liquid in tip. Use 'aspirate' first."
-            )
+            return CommandResult(ok=False, message="No liquid in tip. Aspirate first.")
 
         if args.splits:
             splits = parse_splits_spec(args.splits)
@@ -2175,7 +2173,7 @@ class AutoPipetteService:
         name = self._autopipette.pipette_model.name
         return CommandResult(
             ok=True,
-            message=f"Loaded pipette: {name}. Run 'init' before moving.",
+            message=f"Loaded pipette: {name}. Home the machine before moving.",
             data={"name": name},
         )
 
@@ -2212,7 +2210,10 @@ class AutoPipetteService:
         self._homing_invalidated = True
         return CommandResult(
             ok=True,
-            message=f"Switched to system profile {filename}. Run 'init' before moving.",
+            message=(
+                f"Switched to system profile {filename}. "
+                "Home the machine before moving."
+            ),
             data={"filename": filename},
         )
 
@@ -3524,7 +3525,7 @@ class AutoPipetteService:
                 "A calibration is already in progress; finish or abort it first."
             )
         if ap.state.tip_state != TipState.ATTACHED or ap.state.has_liquid:
-            return refuse("Need a clean, empty tip on first ('next_tip').")
+            return refuse("Need a clean, empty tip on first: pick up a tip.")
         missing = [
             n
             for n in (args.source, args.dest)
@@ -3585,7 +3586,7 @@ class AutoPipetteService:
         ap = self._autopipette
         if ap.state.tip_state != TipState.ATTACHED or ap.state.has_liquid:
             return self._calibration_result(
-                "Need a clean, empty tip on to dispense ('next_tip').", ok=False
+                "Need a clean, empty tip on to dispense: pick up a tip.", ok=False
             )
         target = session.targets_ul[session.index]
         ap.aspirate_volume(
@@ -3758,7 +3759,7 @@ class AutoPipetteService:
         session = self._calibration
         if session is None:
             return self._calibration_result(
-                "No calibration in progress; start one with 'calibrate start'.",
+                "No calibration in progress; start one first.",
                 ok=False,
             )
         if session.step not in (step, *also):
