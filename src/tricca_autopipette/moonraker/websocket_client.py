@@ -75,9 +75,10 @@ class JsonRpcError(RuntimeError):
     """Raised when a JSON-RPC response carries an ``"error"`` field.
 
     A subclass of `RuntimeError` so every existing ``except RuntimeError``
-    call site keeps working unchanged; callers that need more than the
-    flattened message string (e.g. to branch on which daemon-side exception
-    was raised) can read `error_type` instead of parsing `str(exc)`.
+    call site keeps working unchanged. ``str(exc)`` is the error's
+    ``message`` alone (the whole payload only when it has none); callers
+    that need to branch on which daemon-side exception was raised read
+    `error_type`.
 
     Attributes:
         error: The raw ``error`` payload, e.g. tapd control-plane's
@@ -93,7 +94,10 @@ class JsonRpcError(RuntimeError):
             error: The JSON-RPC response's ``"error"`` field.
         """
         self.error = error
-        super().__init__(f"Server error: {error}")
+        # The message alone is the text (issue #283): clients show it to an
+        # operator, and the type stays readable as `error_type`.
+        message = error.get("message")
+        super().__init__(message if isinstance(message, str) else str(error))
 
     @property
     def error_type(self) -> str | None:

@@ -102,7 +102,9 @@ class TestNotHomedError:
     def test_message_and_attribute(self) -> None:
         err = NotHomedError("move")
         assert err.command_name == "move"
-        assert str(err) == (
-            "Command 'move' blocked — pipette not homed. "
-            "Run 'init' or 'home all' first."
-        )
+        # Client-neutral (issue #283): no `tap` command names.
+        assert str(err) == "Pipette not homed. Home the machine first."
+
+    def test_reason_leads_the_message(self) -> None:
+        err = NotHomedError("plate_move", "plate1 not homed")
+        assert str(err) == "plate1 not homed. Home the machine first."

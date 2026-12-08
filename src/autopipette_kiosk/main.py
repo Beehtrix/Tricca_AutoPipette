@@ -237,7 +237,7 @@ class MoveResult(BaseModel):
 
     A move that fails outright (not homed, unknown location, ...) is a
     raised daemon exception translated to an HTTP error status (see
-    `_translate_move_error`), not a field on this model -- so a 200 here
+    `_translate_daemon_error`), not a field on this model -- so a 200 here
     always means the daemon accepted and ran the move (or, for
     `move_rel`'s all-zero-offset case, a soft no-op it reported instead of
     raising; `message` says which).
@@ -481,7 +481,7 @@ async def list_protocols() -> list[Protocol]:
     Raises:
         HTTPException: 503 if the control daemon isn't connected, or 500 if
             dispatch fails.
-    """
+    """  # ruff: ignore[docstring-missing-exception]
     if _control_client is None:
         raise HTTPException(status_code=503, detail="Control daemon not connected")
 
@@ -489,8 +489,8 @@ async def list_protocols() -> list[Protocol]:
         response = await asyncio.to_thread(
             _control_client.send_jsonrpc, _control_requests.protocols_list()
         )
-    except (JsonRpcError, RuntimeError) as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except (RuntimeError, TimeoutError) as exc:
+        raise _translate_daemon_error(exc) from exc
 
     protocols = cast(
         list[dict[str, str]], response.get("result", {}).get("protocols", [])
@@ -514,7 +514,7 @@ async def run_protocol(req: RunRequest) -> RunStatus:
             the kiosk hides, 409 if a run is
             already active, 503 if the control daemon isn't connected, or
             500 for any other dispatch failure.
-    """
+    """  # ruff: ignore[docstring-missing-exception]
     _require_kiosk_protocol(req.filename)
 
     if _control_client is None:
@@ -524,14 +524,8 @@ async def run_protocol(req: RunRequest) -> RunStatus:
         response = await asyncio.to_thread(
             _control_client.send_jsonrpc, _control_requests.run_start(req.filename)
         )
-    except JsonRpcError as exc:
-        if exc.error_type == "RunAlreadyActiveError":
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
-        if exc.error_type == "FileNotFoundError":
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
-    except RuntimeError as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except (RuntimeError, TimeoutError) as exc:
+        raise _translate_daemon_error(exc) from exc
 
     # Deliberately not written to `_current_run`: the daemon's
     # `notify_run_status` push is its sole writer. That push can arrive
@@ -602,41 +596,51 @@ async def home_pipette() -> RunStatus:
         response = await asyncio.to_thread(
             _control_client.send_jsonrpc, _control_requests.init()
         )
-    except JsonRpcError as exc:
-        raise _translate_move_error(exc) from exc
-    except RuntimeError as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except (RuntimeError, TimeoutError) as exc:
+        raise _translate_daemon_error(exc) from exc
 
     result: dict[str, Any] = response.get("result", {})
     message = str(result.get("message", "")) or "Homing dispatched"
     return RunStatus(status="done", message=message)
 
 
-def _translate_move_error(exc: JsonRpcError) -> HTTPException:
-    """Map a `movement.*` control-plane error to an HTTP status.
+_ERROR_STATUS = {
+    "NotHomedError": 409,
+    "RunAlreadyActiveError": 409,
+    "NotALocationError": 404,
+    "FileNotFoundError": 404,
+    "ValueError": 400,
+}
 
-    Unlike `/tips*`'s ok/false-forwarding, `movement.move`/`move_loc`/
-    `move_rel` report failure by raising (`NotHomedError`,
-    `NotALocationError`, `ValueError`), the same shape `/run` already
-    translates -- see that route's own docstring for the general pattern.
+
+def _translate_daemon_error(exc: RuntimeError | TimeoutError) -> HTTPException:
+    """Map a failed control-plane call to an HTTP status and operator text.
+
+    Daemon RPCs that report failure by raising (`NotHomedError`,
+    `NotALocationError`, `ValueError`, `RunAlreadyActiveError`, ...) reach
+    the kiosk as a `JsonRpcError`. The detail is only the daemon's message,
+    never the error dict or type name (issue #283). Anything else, an
+    unrecognized daemon error or a transport failure such as a timeout, is
+    logged in full and shown as "Something went wrong: <message>".
 
     Args:
-        exc: The `JsonRpcError` raised by `send_jsonrpc`.
+        exc: What `send_jsonrpc` raised: usually a `JsonRpcError`, else a
+            transport `RuntimeError` or a `TimeoutError`.
 
     Returns:
-        An `HTTPException` with a status matching the daemon's error type:
-        409 for `NotHomedError` or `RunAlreadyActiveError` (a precondition
-        the operator can clear, not a client mistake), 404 for
-        `NotALocationError`, 400 for
-        a bad `ValueError` (e.g. only one of row/col given), 500 otherwise.
+        An `HTTPException`: 409 for `NotHomedError` or
+        `RunAlreadyActiveError` (a precondition the operator can clear, not
+        a client mistake), 404 for `NotALocationError`/`FileNotFoundError`,
+        400 for a bad `ValueError` (e.g. only one of row/col given), 500
+        otherwise.
     """
-    if exc.error_type in {"NotHomedError", "RunAlreadyActiveError"}:
-        return HTTPException(status_code=409, detail=str(exc))
-    if exc.error_type in {"NotALocationError", "FileNotFoundError"}:
-        return HTTPException(status_code=404, detail=str(exc))
-    if exc.error_type == "ValueError":
-        return HTTPException(status_code=400, detail=str(exc))
-    return HTTPException(status_code=500, detail=str(exc))
+    error_type = exc.error_type if isinstance(exc, JsonRpcError) else None
+    status = _ERROR_STATUS.get(error_type or "")
+    if status is not None:
+        return HTTPException(status_code=status, detail=str(exc))
+    detail = exc.error if isinstance(exc, JsonRpcError) else repr(exc)
+    logger.error("Unexpected error from tapd: %s", detail)
+    return HTTPException(status_code=500, detail=f"Something went wrong: {exc}")
 
 
 @app.post("/move", response_model=MoveResult)
@@ -658,10 +662,8 @@ async def move(req: MoveRequest) -> MoveResult:
             _control_client.send_jsonrpc,
             _control_requests.move(MoveArgs(x=req.x, y=req.y, z=req.z)),
         )
-    except JsonRpcError as exc:
-        raise _translate_move_error(exc) from exc
-    except RuntimeError as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except (RuntimeError, TimeoutError) as exc:
+        raise _translate_daemon_error(exc) from exc
 
     result: dict[str, Any] = response.get("result", {})
     return MoveResult(message=str(result.get("message", "")))
@@ -693,10 +695,8 @@ async def move_loc(req: MoveLocRequest) -> MoveResult:
                 )
             ),
         )
-    except JsonRpcError as exc:
-        raise _translate_move_error(exc) from exc
-    except RuntimeError as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except (RuntimeError, TimeoutError) as exc:
+        raise _translate_daemon_error(exc) from exc
 
     result: dict[str, Any] = response.get("result", {})
     return MoveResult(message=str(result.get("message", "")))
@@ -728,10 +728,8 @@ async def move_rel(req: MoveRelRequest) -> MoveResult:
                 MoveRelArgs(x=req.x, y=req.y, z=req.z, jog=req.jog)
             ),
         )
-    except JsonRpcError as exc:
-        raise _translate_move_error(exc) from exc
-    except RuntimeError as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except (RuntimeError, TimeoutError) as exc:
+        raise _translate_daemon_error(exc) from exc
 
     result: dict[str, Any] = response.get("result", {})
     return MoveResult(message=str(result.get("message", "")))
@@ -748,17 +746,15 @@ async def _send_move(request: dict[str, Any]) -> MoveResult:
 
     Raises:
         HTTPException: 503 if the control daemon isn't connected, the
-            daemon error's status (see `_translate_move_error`), or 500 for
+            daemon error's status (see `_translate_daemon_error`), or 500 for
             any other dispatch failure.
     """  # ruff: ignore[docstring-missing-exception]
     if _control_client is None:
         raise HTTPException(status_code=503, detail="Control daemon not connected")
     try:
         response = await asyncio.to_thread(_control_client.send_jsonrpc, request)
-    except JsonRpcError as exc:
-        raise _translate_move_error(exc) from exc
-    except RuntimeError as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    except (RuntimeError, TimeoutError) as exc:
+        raise _translate_daemon_error(exc) from exc
     result: dict[str, Any] = response.get("result", {})
     return MoveResult(message=str(result.get("message", "")))
 
@@ -816,14 +812,14 @@ async def _run_control(request: dict[str, Any]) -> RunStatus:
 
     Raises:
         HTTPException: 503 if the control daemon isn't connected, or the
-            daemon error's status (see `_translate_move_error`).
+            daemon error's status (see `_translate_daemon_error`).
     """  # ruff: ignore[docstring-missing-exception]
     if _control_client is None:
         raise HTTPException(status_code=503, detail="Control daemon not connected")
     try:
         response = await asyncio.to_thread(_control_client.send_jsonrpc, request)
-    except JsonRpcError as exc:
-        raise _translate_move_error(exc) from exc
+    except (RuntimeError, TimeoutError) as exc:
+        raise _translate_daemon_error(exc) from exc
     result: dict[str, Any] = response.get("result", {})
     return RunStatus(
         status=result.get("status", "running"),
@@ -923,7 +919,7 @@ async def _dispatch_control_request(
 
     Raises:
         HTTPException: 503 if the control daemon isn't connected; for a
-            raised daemon exception, `_translate_move_error`'s status (409
+            raised daemon exception, `_translate_daemon_error`'s status (409
             not homed, 404 unknown location, 400 bad value); 500 otherwise.
     """  # ruff: ignore[docstring-missing-exception]
     if _control_client is None:
@@ -933,12 +929,10 @@ async def _dispatch_control_request(
         response = await asyncio.to_thread(
             _control_client.send_jsonrpc, request, timeout
         )
-    except JsonRpcError as exc:
+    except (RuntimeError, TimeoutError) as exc:
         # A raised daemon exception, e.g. the calibration wizard's
         # NotHomedError -> 409, the same mapping the Move routes use.
-        raise _translate_move_error(exc) from exc
-    except RuntimeError as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise _translate_daemon_error(exc) from exc
 
     result: dict[str, Any] = response.get("result", {})
     return CommandResultResponse(

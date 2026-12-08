@@ -151,7 +151,7 @@ class TestRefusals:
         assert ap.plunger is not None
         ap.plunger.position_mm = None
 
-        with pytest.raises(NotHomedError, match="plunger not homed"):
+        with pytest.raises(NotHomedError, match="Plunger not homed"):
             ap.operate_syringe(FluidDisplacement.aspiration, 10.0)
 
 

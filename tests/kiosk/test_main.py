@@ -388,6 +388,9 @@ class TestRunEndpoint:
         second = kiosk_client.post("/run", json={"filename": "a.pipette"})
 
         assert second.status_code == 409
+        # Issue #283: the daemon's message alone, no dict or type name.
+        assert "RunAlreadyActiveError" not in second.json()["detail"]
+        assert "{" not in second.json()["detail"]
 
     def test_returns_503_when_the_daemon_is_not_connected(
         self, protocols_dir: Path, monkeypatch: pytest.MonkeyPatch
