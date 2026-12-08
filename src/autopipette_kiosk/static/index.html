@@ -370,10 +370,13 @@ STOP<span class="stop-sub">unavailable</span>
            locked during a run like the rest. -->
       <div class="card" id="settingsDeveloper" hidden>
         <div class="panel-header">Developer</div>
-        <label class="display-row">
-          <span>Developer mode</span>
-          <input type="checkbox" role="switch" class="dev-mode-switch" id="developerModeSwitch" checked>
-        </label>
+        <!-- Not a <label>: a tap on the text mustn't turn the mode off, since
+             turning it back on takes seven taps. -->
+        <div class="display-row">
+          <span id="developerModeLabel">Developer mode</span>
+          <input type="checkbox" role="switch" class="dev-mode-switch" id="developerModeSwitch"
+                 aria-labelledby="developerModeLabel" checked>
+        </div>
         <!-- Branch switch (issue #329): switching to a dev/ branch. -->
         <div id="buildControls">
           <div class="hint">
