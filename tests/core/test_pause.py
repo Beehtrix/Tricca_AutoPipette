@@ -71,7 +71,7 @@ def test_running_out_in_a_run_pauses_for_a_reload(
     lines = _lines(ap)
     assert lines[:3] == [
         "M400",
-        "M117 Out of tips: reload tipbox, then Resume",
+        "M117 Out of tips: load a full box in tipbox, then Resume",
         "PAUSE",
     ]
     assert "Out of tips" in caplog.text

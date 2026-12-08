@@ -266,7 +266,7 @@ class TestPausedRunAlert:
     def test_the_pause_reason_is_shown(self, shell: RemoteTapShell) -> None:
         shell._on_run_status({
             "status": "running",
-            "message": "Paused: Out of tips: reload tb, then Resume",
+            "message": "Paused: Out of tips: load a full box in tb, then Resume",
             "paused": True,
         })
 

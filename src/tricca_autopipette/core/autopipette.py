@@ -1175,7 +1175,9 @@ class AutoPipette:
                 "Out of tips in %s; the run pauses here for a reload",
                 ", ".join(names),
             )
-            self.pause(f"Out of tips: reload {', '.join(names)}, then Resume")
+            self.pause(
+                f"Out of tips: load a full box in {', '.join(names)}, then Resume"
+            )
             for name in names:
                 manager.reset_tips(name)
             peeked = manager.peek_tip(boxes)

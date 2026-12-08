@@ -3,8 +3,15 @@
 // (the same data `cli/report_tables.py`'s `build_tipbox_map` renders as
 // ASCII) -- no tip logic lives here beyond turning that payload into a grid
 // and turning a tap back into a `config.set_tips` call.
+// One box at a time behind a row of box tabs (issue #280); locked but
+// readable during a run, refusals shown on the box's card (issue #281).
 (() => {
   let running = false;
+  let boxes = null; // null until the first load
+  let selected = null;
+  // box name -> the last refusal's message, shown on that box's card until
+  // its next action succeeds (a reload re-renders the card).
+  const errors = {};
 
   // ── well-id math (mirrors core/traversal.py's rc_to_well_id: zero-based
   // row/col in, single-letter-row "A1"-style id out) ──────────────────────
@@ -23,21 +30,42 @@
         container.firstChild.textContent = result.message || 'Failed to load tip boxes';
         return;
       }
-      renderBoxes(result.data.boxes || []);
+      boxes = result.data.boxes || [];
+      render();
     } catch (e) {
       container.innerHTML = '<div class="tips-empty">Failed to load tip boxes</div>';
     }
   }
 
-  function renderBoxes(boxes) {
+  function render() {
     const container = document.getElementById('tipboxList');
+    document.getElementById('tipsLockNote').classList.toggle('active', running);
+    if (boxes === null) return;
     if (!boxes.length) {
       container.innerHTML = '<div class="tips-empty">No tipboxes are loaded.</div>';
       return;
     }
-    container.innerHTML = '';
-    boxes.forEach(box => container.appendChild(renderBox(box)));
-    applyRunningState();
+    if (!boxes.some(b => b.name === selected)) selected = boxes[0].name;
+    const tabs = document.createElement('div');
+    tabs.className = 'tipbox-tabs';
+    tabs.setAttribute('role', 'tablist');
+    boxes.forEach(box => {
+      const tab = document.createElement('button');
+      tab.className = 'btn btn-toggle tipbox-tab';
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-selected', String(box.name === selected));
+      tab.classList.toggle('active', box.name === selected);
+      const name = document.createElement('span');
+      name.className = 'tipbox-tab-name';
+      name.textContent = box.name;
+      const left = document.createElement('span');
+      left.className = 'tipbox-tab-left';
+      left.textContent = box.enabled === false ? 'disabled' : `${box.remaining} left`;
+      tab.append(name, left);
+      tab.addEventListener('click', () => { selected = box.name; render(); });
+      tabs.appendChild(tab);
+    });
+    container.replaceChildren(tabs, renderBox(boxes.find(b => b.name === selected)));
   }
 
   function renderBox(box) {
@@ -64,44 +92,58 @@
       const resetBtn = document.createElement('button');
       resetBtn.className = 'btn btn-secondary tipbox-reset-btn';
       resetBtn.textContent = 'Reloaded';
-      resetBtn.title = `Mark ${box.name} as full`;
-      resetBtn.addEventListener('click', () => resetBox(box.name));
+      resetBtn.disabled = running;
+      App.confirmTap(resetBtn, {
+        question: `Mark ${box.name} full?`, yes: 'Yes', no: 'Cancel',
+        onYes: () => resetBox(box.name),
+      });
       header.appendChild(resetBtn);
     }
     const toggleBtn = document.createElement('button');
     toggleBtn.className = `btn btn-secondary tipbox-toggle-btn ${enabled ? 'tipbox-toggle-disable' : 'tipbox-toggle-enable'}`;
     toggleBtn.textContent = enabled ? 'Disable' : 'Enable';
-    toggleBtn.title = enabled
-      ? `Stop drawing tips from ${box.name}`
-      : `Draw tips from ${box.name} again`;
+    toggleBtn.disabled = running;
     toggleBtn.addEventListener('click', () => toggleBox(box.name, enabled));
     header.appendChild(toggleBtn);
     card.appendChild(header);
+
+    const error = document.createElement('div');
+    error.className = 'tipbox-error';
+    error.setAttribute('role', 'alert');
+    error.textContent = errors[box.name] || '';
+    error.hidden = !errors[box.name];
+    card.appendChild(error);
     if (!enabled) return card;
 
     const grid = document.createElement('div');
     grid.className = 'tipbox-grid';
-    grid.style.gridTemplateColumns = `repeat(${box.num_col}, 28px)`;
-    grid.style.gridTemplateRows = `repeat(${box.num_row}, 28px)`; // fixed cells: boxes sit side by side
+    // Cells grow toward the 52 px touch target where the width allows
+    // (issue #280), never past it, and never wider than the card.
+    grid.style.gridTemplateColumns = `repeat(${box.num_col}, minmax(0, 52px))`;
 
     const eligible = new Set(box.eligible || []);
     for (let row = 0; row < box.num_row; row++) {
       for (let col = 0; col < box.num_col; col++) {
         const index = row * box.num_col + col;
-        const cell = document.createElement('div');
+        const cell = document.createElement('button');
         cell.className = 'tip-cell';
         cell.dataset.index = String(index);
-        const isEligible = eligible.has(index);
-        if (!isEligible) {
+        const id = wellId(row, col);
+        if (!eligible.has(index)) {
           cell.classList.add('masked');
-          cell.title = `${wellId(row, col)} (not usable)`;
+          cell.disabled = true;
+          cell.setAttribute('aria-label', `${id} not usable`);
         } else {
-          cell.title = wellId(row, col);
+          // Shape, not colour, carries the state (issue #290): available a
+          // filled dot, used a "u" (a tip put back in its slot, #15, not
+          // handed out again until tapped available), empty an outline.
+          const used = box.slots && box.slots[index] === 'used';
           if (box.present[index]) cell.classList.add('present');
-          // A used tip put back in its slot (#15): not handed out again
-          // until an operator taps it available (or hits "Reloaded").
-          if (box.slots && box.slots[index] === 'used') cell.classList.add('used');
+          if (used) { cell.classList.add('used'); cell.textContent = 'u'; }
+          const state = used ? 'used' : box.present[index] ? 'available' : 'empty';
+          cell.setAttribute('aria-label', `${id} ${state}`);
           if (index === box.next_index) cell.classList.add('next');
+          cell.disabled = running;
           cell.addEventListener('click', () => toggleCell(box, index, cell));
         }
         grid.appendChild(cell);
@@ -133,6 +175,29 @@
     return { present, consumedRanges };
   }
 
+  // POST `body` to `url`; record a refusal's reason for `name`'s card (or
+  // clear it on success), then reload. Returns whether it was accepted.
+  async function post(name, url, body) {
+    let ok = false;
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const result = await res.json().catch(() => ({}));
+      ok = res.ok && result.ok !== false;
+      if (ok) delete errors[name];
+      else errors[name] = result.message || result.detail || `Refused (${res.status})`;
+    } catch (e) {
+      errors[name] = 'No answer from the kiosk service';
+    }
+    // Refetch so remaining/capacity/next_well (server-computed) and any
+    // change from a concurrent client are reflected, not just this cell.
+    loadTips();
+    return ok;
+  }
+
   // ── mutations: thin DOM+fetch adapter around computeToggle -- immediate
   // auto-save per tap, not a batched "Apply" (issue #17's Q2). ──────────
   async function toggleCell(box, index, cell) {
@@ -141,63 +206,24 @@
     box.present = present; // optimistic update
     cell.classList.toggle('present', box.present[index]);
     cell.classList.add('pending');
-
-    try {
-      const res = await fetch('/tips/set', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: box.name, ranges: consumedRanges, available: false }),
-      });
-      const result = await res.json();
-      if (!res.ok || !result.ok) {
-        box.present[index] = wasPresent; // revert on failure
-        cell.classList.toggle('present', box.present[index]);
-      }
-    } catch (e) {
-      box.present[index] = wasPresent;
-      cell.classList.toggle('present', box.present[index]);
-    } finally {
-      cell.classList.remove('pending');
-      // Refetch so remaining/capacity/next_well (server-computed) and any
-      // change from a concurrent client are reflected, not just this cell.
-      loadTips();
-    }
+    const ok = await post(box.name, '/tips/set',
+      { name: box.name, ranges: consumedRanges, available: false });
+    if (!ok) box.present[index] = wasPresent; // revert on failure
   }
 
-  async function toggleBox(name, enabled) {
-    try {
-      await fetch(enabled ? '/tips/disable' : '/tips/enable', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name }),
-      });
-    } finally {
-      loadTips();
-    }
+  function toggleBox(name, enabled) {
+    return post(name, enabled ? '/tips/disable' : '/tips/enable', { name });
   }
 
-  async function resetBox(name) {
-    try {
-      await fetch('/tips/reset', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name }),
-      });
-    } finally {
-      loadTips();
-    }
-  }
-
-  // ── grey out while a run is active (client-side only, issue #17's Q3) ──
-  function applyRunningState() {
-    document.querySelectorAll('.tipbox-card').forEach(card => {
-      card.classList.toggle('disabled', running);
-    });
+  function resetBox(name) {
+    return post(name, '/tips/reset', { name });
   }
 
   App.onStatus(data => {
-    running = App.isRunActive(data.status);
-    applyRunningState();
+    const now = App.isRunActive(data.status);
+    if (now === running) return;
+    running = now;
+    render();
   });
 
   App.registerPage('tips', { onShow: loadTips });

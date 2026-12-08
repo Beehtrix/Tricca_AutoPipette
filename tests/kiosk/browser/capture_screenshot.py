@@ -168,7 +168,8 @@ def _run(**changes: Any) -> Step:
 
 
 PAUSED = _run(
-    paused=True, message="Paused: Out of tips: reload tipbox_a, tipbox_b, then Resume"
+    paused=True,
+    message="Paused: Out of tips: load a full box in tipbox_a, tipbox_b, then Resume",
 )
 LONG = "Paused: " + "Load the second source plate, check the waste level, then " * 3
 
