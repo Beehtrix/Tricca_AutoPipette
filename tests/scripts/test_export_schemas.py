@@ -81,6 +81,15 @@ def test_a_misspelt_nested_pipette_key_is_flagged(schemas: dict[str, Any]) -> No
     )
 
 
+def test_a_pipette_may_set_a_location_suffix(schemas: dict[str, Any]) -> None:
+    data = json.loads((CONFIG / "pipettes/p100_vertical.json").read_text())
+    data["location_suffix"] = "_p1000"
+
+    assert _errors(schemas["pipette.schema.json"], data) == []
+    data["location_suffix"] = 1000
+    assert _errors(schemas["pipette.schema.json"], data)
+
+
 PARTIAL_SYSTEMS: list[dict[str, Any]] = [
     {"extends": "default_system.json"},
     {"extends": "default_system.json", "locations": "deck.json"},
