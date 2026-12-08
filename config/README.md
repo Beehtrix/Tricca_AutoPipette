@@ -253,6 +253,12 @@ Pipette model definitions including:
   it fails to load, naming the field.
 - Servo configuration (angles, timing)
 - Volume capacity and motor orientation
+- `location_suffix` (optional, default none): on a two-pipette head, e.g.
+  `"_p1000"`. Pipetting a location `plate2` then uses `plate2_p1000` when the
+  deck has one, else `plate2`; a name already ending in the suffix is used as
+  written. The twin location carries its own coordinates and drawer `stop`,
+  for when the two nozzles reach a drawer at different stops, which
+  `deck_offset` can't express. One protocol then serves both pipettes.
 
 ### `liquids/*.json`
 Liquid-specific parameters that override pipette defaults:
@@ -413,10 +419,16 @@ drawer's travel, and tie a deck location to one:
   but can't be used.
 - A location's `drawer` + `stop` come as a pair, and the stop must be one of
   that drawer's `pipetting` stops. The drawer may come from another file.
-- tapd refuses to pipette, pick up or drop a tip at a linked location unless it
-  knows the drawer is at that stop: a homed plate's live position from Klipper
-  at the start of each command or protocol, then whatever earlier
-  `plate_move`/`plates_out`/`home` lines in the same protocol left it at.
+- Pipetting at a linked location moves the drawer itself: before aspirating,
+  dispensing, picking up or returning a tip, or dropping one in the waste,
+  tapd raises the tip to `z_safe` and sends `PLATE_MOVE` to the linked stop if
+  the drawer isn't there. No `plate_move` line is needed. tapd knows where the
+  drawer is from a homed plate's live position in Klipper at the start of each
+  command or protocol, then whatever earlier lines in the same protocol left
+  it at. It still refuses when the drawer's position is unknown (the plate
+  isn't homed), and `move_loc` still refuses a drawer that isn't at the stop.
+  `validate` lists each automatic move as an info note. Klipper's own
+  interlock still checks every move.
 - Move a drawer with `plate_move <plate> <stop|mm> [--speed <mm/s>]` (the plate
   by name, or its axis letter), send them all out to the load spot (0) with `plates_out`, and check them
   with `plates`.
