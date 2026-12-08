@@ -353,6 +353,8 @@ class PipetteSyringeKinematics(BaseModel):
             Klipper's ``MANUAL_STEPPER ... MOVE=``.
         speed_aspirate: Aspiration speed in mm/s.
         speed_dispense: Dispense speed in mm/s.
+        speed_air_gap: Speed of every air-only draw (pre/post air gaps),
+            in mm/s, or None to draw air at ``speed_aspirate`` (issue #322).
         speed_home: Plunger homing speed in mm/s, or None to home at the
             active dispense speed.
         accel_home: Homing acceleration in mm/s².
@@ -458,6 +460,12 @@ class PipetteSyringeKinematics(BaseModel):
 
     speed_dispense: float = Field(
         default=50.0, gt=0, description="Dispense speed in mm/s"
+    )
+
+    speed_air_gap: float | None = Field(
+        default=None,
+        gt=0,
+        description="Air gap draw speed in mm/s; None draws air at aspirate speed",
     )
 
     speed_home: float | None = Field(

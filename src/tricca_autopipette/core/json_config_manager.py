@@ -1026,6 +1026,7 @@ class JsonConfigManager:
                 else syringe.air_gap_rise_mm
             ),
             # Homing and plunger accels (from syringe only, no liquid override)
+            "speed_air_gap": syringe.speed_air_gap,
             "speed_home": syringe.speed_home,
             "home_backoff_mm": syringe.home_backoff_mm,
             "speed_home_slow": syringe.speed_home_slow,
