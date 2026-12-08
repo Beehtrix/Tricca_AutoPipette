@@ -316,6 +316,7 @@ HIGH_RISK_BOUNDS: dict[tuple[type[BaseModel], str], tuple[float, float]] = {
     # lead; `high_risk_bounds` scales them by the pipette's own lead.
     (PipetteSyringeKinematics, "speed_aspirate"): (0.25, 50),  # mm/s
     (PipetteSyringeKinematics, "speed_dispense"): (0.25, 50),  # mm/s
+    (PipetteSyringeKinematics, "speed_air_gap"): (0.25, 50),  # mm/s
     (PipetteSyringeKinematics, "speed_home"): (0.25, 50),  # mm/s
     (PipetteSyringeKinematics, "speed_home_slow"): (0.25, 50),  # mm/s
     # The re-approach budget is twice this; a few mm clears any switch.
@@ -348,6 +349,7 @@ BASE_LEAD_MM = 2.0
 _LEAD_SCALED_BOUNDS = frozenset({
     (PipetteSyringeKinematics, "speed_aspirate"),
     (PipetteSyringeKinematics, "speed_dispense"),
+    (PipetteSyringeKinematics, "speed_air_gap"),
     (PipetteSyringeKinematics, "speed_home"),
     (PipetteSyringeKinematics, "speed_home_slow"),
     (PipetteSyringeKinematics, "accel_home"),
