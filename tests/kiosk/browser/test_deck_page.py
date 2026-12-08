@@ -16,7 +16,7 @@ import pytest
 
 pytest.importorskip("playwright")
 
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, ViewportSize, expect
 from support.live_control_plane import LiveControlPlane
 from support.live_kiosk_server import LiveKioskServer
 
@@ -32,79 +32,86 @@ def _goto_deck(page: Page, server: LiveKioskServer) -> None:
     page.click('.tab-btn[data-page="deck"]')
 
 
-def test_no_locations_shows_a_message_instead_of_a_silently_empty_square(
+KIOSK: ViewportSize = {"width": 800, "height": 480}
+
+
+def test_no_locations_shows_a_plain_message_and_no_map(
     page: Page, live_kiosk_server: LiveKioskServer
 ) -> None:
-    # An operator must be able to tell "genuinely nothing configured" (or
-    # a load failure) apart from "the page is just broken" -- both cases
-    # would otherwise render as the exact same blank square.
+    # "Nothing configured" must read as such, not as an empty map (#286).
     _goto_deck(page, live_kiosk_server)
 
-    expect(page.locator("#deckTiles")).to_contain_text("No locations defined")
+    expect(page.locator("#deckEmpty")).to_contain_text("No locations defined")
+    expect(page.locator("#deckSquare")).to_be_hidden()
+    expect(page.locator("#deckInfo")).to_be_hidden()
 
 
-def test_every_registered_location_gets_a_tile(
+def test_no_decorative_grid_is_drawn_without_a_deck_grid(
     page: Page, live_kiosk_server_with_plates: LiveKioskServer
 ) -> None:
     _goto_deck(page, live_kiosk_server_with_plates)
 
-    expect(page.locator('.deck-tile[data-name="tipbox"]')).to_be_visible()
-    expect(page.locator('.deck-tile[data-name="waste"]')).to_be_visible()
-    expect(page.locator('.deck-tile[data-name="plate_a"]')).to_be_visible()
+    expect(page.locator("#deckSquare")).to_be_visible()
+    expect(page.locator(".deck-schematic")).to_have_count(0)
+
+
+def test_every_location_is_a_labelled_button(
+    page: Page, live_kiosk_server_with_plates: LiveKioskServer
+) -> None:
+    # The name is on the tile, not in a tooltip (#286).
+    _goto_deck(page, live_kiosk_server_with_plates)
+
+    for name in ("tipbox", "waste", "plate_a"):
+        tile = page.locator(f'button.deck-tile[data-name="{name}"]')
+        expect(tile).to_be_visible()
+        expect(tile.locator(".deck-tile-name")).to_have_text(name)
+        expect(tile).to_have_accessible_name(re.compile(name))
 
 
 def test_a_tile_is_positioned_from_its_real_mm_coordinates(
     page: Page, live_kiosk_server_with_plates: LiveKioskServer
 ) -> None:
     # tipbox sits at x=10, y=10 (tests/conftest.py). toPercent's formula
-    # (deck.js): leftPct = 100 - x/400*100, topPct = y/400*100.
+    # (deck.js): left = 100 - x/400*100, top = y/400*100.
     _goto_deck(page, live_kiosk_server_with_plates)
 
     tile = page.locator('.deck-tile[data-name="tipbox"]')
-    assert tile.evaluate("el => el.style.left") == "97.5%"
-    assert tile.evaluate("el => el.style.top") == "2.5%"
+    assert tile.evaluate("el => el.style.getPropertyValue('--left')") == "97.5%"
+    assert tile.evaluate("el => el.style.getPropertyValue('--top')") == "2.5%"
 
 
-def test_a_tile_with_a_realistic_larger_x_still_renders_inside_the_deck_square(
+def test_tiles_stay_inside_the_deck_square(
     page: Page, live_kiosk_server_with_plates: LiveKioskServer
 ) -> None:
-    # plate_a sits at x=100, y=100 (tests/conftest.py) -- a magnitude in
-    # line with the shared repo's own config/locations/examples_deck.json
-    # (real x values up to 150). A tile must render inside the visible
-    # 40x40cm square, not off its right edge.
+    # tipbox at x=10 is near the right edge: its tile is clamped inside.
+    page.set_viewport_size(KIOSK)
     _goto_deck(page, live_kiosk_server_with_plates)
 
-    tile = page.locator('.deck-tile[data-name="plate_a"]')
-    left = float(tile.evaluate("el => el.style.left").rstrip("%"))
-    top = float(tile.evaluate("el => el.style.top").rstrip("%"))
-    assert 0 <= left <= 100
-    assert 0 <= top <= 100
+    square = page.locator("#deckSquare").bounding_box()
+    assert square is not None
+    for name in ("tipbox", "waste", "plate_a"):
+        box = page.locator(f'.deck-tile[data-name="{name}"]').bounding_box()
+        assert box is not None
+        assert box["x"] >= square["x"] - 1
+        assert box["x"] + box["width"] <= square["x"] + square["width"] + 1
+        assert box["y"] >= square["y"] - 1
 
 
-def test_tipbox_tile_embeds_an_occupancy_mini_grid_from_tips_data(
-    page: Page, live_kiosk_server_with_plates: LiveKioskServer
-) -> None:
-    _goto_deck(page, live_kiosk_server_with_plates)
-
-    grid = page.locator('.deck-tile[data-name="tipbox"] .deck-mini-grid')
-    expect(grid.locator(".deck-mini-cell")).to_have_count(2)
-    # Both positions present by default (see fixture docstring above).
-    expect(grid.locator(".deck-mini-cell.present")).to_have_count(2)
-
-
-def test_non_tipbox_tiles_have_no_mini_grid(
+def test_a_tipbox_tile_says_how_many_tips_are_left(
     page: Page, live_kiosk_server_with_plates: LiveKioskServer
 ) -> None:
     _goto_deck(page, live_kiosk_server_with_plates)
 
-    expect(page.locator('.deck-tile[data-name="waste"] .deck-mini-grid')).to_have_count(
-        0
+    expect(page.locator('.deck-tile[data-name="tipbox"]')).to_contain_text(
+        "2 of 2 tips"
     )
+    expect(page.locator('.deck-tile[data-name="waste"]')).not_to_contain_text("tips")
 
 
-def test_tapping_a_tile_shows_its_name_type_and_coordinates(
+def test_tapping_a_tile_shows_its_details_in_the_right_half(
     page: Page, live_kiosk_server_with_plates: LiveKioskServer
 ) -> None:
+    page.set_viewport_size(KIOSK)
     _goto_deck(page, live_kiosk_server_with_plates)
 
     page.click('.deck-tile[data-name="waste"]')
@@ -113,6 +120,10 @@ def test_tapping_a_tile_shows_its_name_type_and_coordinates(
     expect(info).to_contain_text("waste")
     expect(info).to_contain_text("WasteContainer")
     expect(info).to_contain_text("50")
+    box = info.bounding_box()
+    assert box is not None
+    assert box["x"] >= 380
+    assert box["y"] + 40 <= 480  # starts on screen, not below the fold
 
 
 def test_tapping_a_tile_marks_it_selected(
@@ -123,30 +134,79 @@ def test_tapping_a_tile_marks_it_selected(
     page.click('.deck-tile[data-name="waste"]')
 
     expect(page.locator('.deck-tile[data-name="waste"]')).to_have_class(SELECTED)
+    expect(page.locator('.deck-tile[data-name="waste"]')).to_have_attribute(
+        "aria-pressed", "true"
+    )
     # Selection is exclusive -- only the tapped tile carries it.
     expect(page.locator('.deck-tile[data-name="tipbox"]')).not_to_have_class(SELECTED)
 
 
-def test_tapping_a_tipbox_tile_switches_to_the_tips_tab(
+def test_tapping_a_tipbox_shows_details_and_edit_tips_opens_tips(
     page: Page, live_kiosk_server_with_plates: LiveKioskServer
 ) -> None:
     _goto_deck(page, live_kiosk_server_with_plates)
 
     page.click('.deck-tile[data-name="tipbox"]')
 
-    expect(page.locator('.tab-btn[data-page="tips"]')).to_have_class(ACTIVE)
+    expect(page.locator("#page-deck")).to_have_class(ACTIVE)
+    expect(page.locator("#deckInfo")).to_contain_text("tipbox")
+    page.get_by_role("button", name="Edit tips").click()
     expect(page.locator("#page-tips")).to_have_class(ACTIVE)
     expect(page.locator('.tipbox-card[data-box="tipbox"]')).to_be_visible()
 
 
-def test_tapping_a_non_tipbox_tile_stays_on_the_deck_tab(
+def test_non_tipbox_details_have_no_tip_grid_or_edit_button(
     page: Page, live_kiosk_server_with_plates: LiveKioskServer
 ) -> None:
     _goto_deck(page, live_kiosk_server_with_plates)
 
     page.click('.deck-tile[data-name="waste"]')
 
-    expect(page.locator("#page-deck")).to_have_class(ACTIVE)
+    expect(page.locator("#deckInfo .deck-mini-grid")).to_have_count(0)
+    expect(page.get_by_role("button", name="Edit tips")).to_have_count(0)
+
+
+def test_tipbox_details_draw_a_visible_tip_grid(
+    page: Page, live_kiosk_server_with_plates: LiveKioskServer
+) -> None:
+    # The cells used to measure 0x0 (#286).
+    _goto_deck(page, live_kiosk_server_with_plates)
+
+    page.click('.deck-tile[data-name="tipbox"]')
+
+    cells = page.locator("#deckInfo .deck-mini-cell.present")
+    expect(cells).to_have_count(2)
+    box = cells.first.bounding_box()
+    assert box is not None
+    assert box["width"] >= 12
+    assert box["height"] >= 12
+
+
+def test_tip_states_read_without_colour_and_never_red(
+    page: Page,
+    live_kiosk_server_with_plates: LiveKioskServer,
+    live_control_plane_with_plates: LiveControlPlane,
+) -> None:
+    # As on Tips (#290): used is a "u", empty an outline, neither red.
+    manager = live_control_plane_with_plates.service._autopipette.location_manager
+    manager.tipbox_manager.return_tip("tipbox", 0)
+    manager.tipbox_manager.set_consumed("tipbox", {0, 1})
+    _goto_deck(page, live_kiosk_server_with_plates)
+
+    page.click('.deck-tile[data-name="tipbox"]')
+
+    used = page.locator("#deckInfo .deck-mini-cell.used")
+    empty = page.locator("#deckInfo .deck-mini-cell.empty")
+    expect(used).to_have_text("u")
+    expect(empty).to_have_text("")
+    for cell in (used, empty):
+        colours = cell.evaluate(
+            "el => { const s = getComputedStyle(el);"
+            " return [s.backgroundColor, s.borderTopColor, s.color]; }"
+        )
+        for colour in colours:
+            r, g, b = (int(v) for v in re.findall(r"\d+", colour)[:3])
+            assert not (r > 180 and g < 100 and b < 100), colour
 
 
 def test_a_rig_with_a_deck_grid_gets_slots_drawn_the_way_the_map_is(
@@ -167,8 +227,11 @@ def test_a_rig_with_a_deck_grid_gets_slots_drawn_the_way_the_map_is(
     expect(page.locator('.deck-slot[data-slot="0,0"] .deck-slot-empty')).to_be_visible()
     expect(page.locator("#deckSquare")).to_be_hidden()
 
+    expect(
+        page.locator('button.deck-slot-content[data-name="tipbox"]')
+    ).to_contain_text("2 of 2 tips")
     page.click('.deck-slot-content[data-name="tipbox"]')
-    expect(page.locator("#page-tips")).to_have_class(ACTIVE)
+    expect(page.locator("#deckInfo")).to_contain_text("Edit tips")
 
 
 def test_location_details_are_rendered_as_text(
