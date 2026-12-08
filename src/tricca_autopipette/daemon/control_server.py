@@ -114,6 +114,7 @@ _RPC_DISPATCH: dict[str, _RpcCommand] = {
     "config.set": _RpcCommand(SetArgs, AutoPipetteService.set),
     "config.coor": _RpcCommand(CoorArgs, AutoPipetteService.coor),
     "config.plate": _RpcCommand(PlateArgs, AutoPipetteService.plate),
+    "config.reset_dip": _RpcCommand(ResetPlateArgs, AutoPipetteService.reset_dip),
     "config.reset_plate": _RpcCommand(ResetPlateArgs, AutoPipetteService.reset_plate),
     "config.reset_plates": _RpcCommand(None, AutoPipetteService.reset_plates),
     "config.del_loc": _RpcCommand(DelLocArgs, AutoPipetteService.del_loc),

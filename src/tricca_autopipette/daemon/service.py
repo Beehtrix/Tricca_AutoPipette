@@ -452,9 +452,15 @@ def refuse_print_during_run(
     return wrapper
 
 
+def _reset_wells_dip(plate: Plate) -> None:
+    """Set every well of ``plate`` back to its ``dip_top`` (issue #323)."""
+    for well in plate.wells:
+        well.dip_curr = well.dip_top
+
+
 #: Commands the kiosk's command entry (`AutoPipetteService.command`) may run:
-#: motion, tips and pipetting. Config edits, file writes, raw G-code, triggers
-#: and `break` stay `tap` and protocol-file only.
+#: motion, tips, pipetting and `reset_dip`. Config edits, file writes, raw
+#: G-code, triggers and `break` stay `tap` and protocol-file only.
 _KIOSK_COMMANDS = frozenset({
     "init",
     "home",
@@ -470,6 +476,7 @@ _KIOSK_COMMANDS = frozenset({
     "eject_tip",
     "dispose_tip",
     "change_tip",
+    "reset_dip",
     "vol_to_mm",
 })
 
@@ -2322,8 +2329,7 @@ class AutoPipetteService:
         loc_mgr = self._autopipette.location_manager
         for location in loc_mgr.locations.values():
             if isinstance(location, Plate) and not isinstance(location, TipBox):
-                for well in location.wells:
-                    well.dip_curr = well.dip_top
+                _reset_wells_dip(location)
 
     def reset_dip(self, args: ResetPlateArgs) -> CommandResult:
         """Reset one plate's wells' dip tracker back to ``dip_top``.
@@ -2345,8 +2351,7 @@ class AutoPipetteService:
             return CommandResult(
                 ok=False, message=f"'{args.name}' is not a well plate."
             )
-        for well in location.wells:
-            well.dip_curr = well.dip_top
+        _reset_wells_dip(location)
         return CommandResult(
             ok=True, message=f"Reset '{args.name}' dip tracker to dip_top."
         )
@@ -4143,7 +4148,8 @@ class AutoPipetteService:
     ) -> Generator[None]:
         """Snapshot deck/pipette state, restoring it depending on the outcome.
 
-        Captures five things a protocol replay can advance: the
+        Captures six things a protocol replay can advance: every plate
+        well's cylinder dip tracker (``Well.dip_curr``, issue #323), the
         compile-time drawer-position model
         (``LocationManager.drawer_positions``, issue #142), which
         locations/tipboxes are registered at all
@@ -4198,6 +4204,14 @@ class AutoPipetteService:
         membership_snapshot = location_manager.snapshot_membership()
         tip_presence_snapshot = tipbox_manager.snapshot()
         cursor_snapshot = location_manager.snapshot_cursors()
+        # Each well's cylinder dip tracker (issue #323); membership is
+        # restored first, so these are the original well objects.
+        dip_snapshot = [
+            (well, well.dip_curr)
+            for location in location_manager.locations.values()
+            if isinstance(location, Plate)
+            for well in location.wells
+        ]
         drawer_positions_snapshot = dict(location_manager.drawer_positions)
         state = autopipette.state
         pipette_state_snapshot = (
@@ -4229,6 +4243,8 @@ class AutoPipetteService:
             location_manager.restore_membership(membership_snapshot)
             tipbox_manager.restore(tip_presence_snapshot)
             location_manager.restore_cursors(cursor_snapshot)
+            for well, dip_curr in dip_snapshot:
+                well.dip_curr = dip_curr
             location_manager.drawer_positions = drawer_positions_snapshot
 
             tip_state, tip_origin, has_liquid, active_liquid = pipette_state_snapshot
