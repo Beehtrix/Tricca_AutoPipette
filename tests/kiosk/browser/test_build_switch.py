@@ -241,3 +241,14 @@ def test_back_to_pinned_shows_while_developer_mode_is_off(
     expect(page.locator("#devBuildBar")).to_be_visible()
     expect(page.locator("#buildPinnedBtn")).to_be_visible()
     expect(page.locator("#settingsDeveloper")).to_be_hidden()
+
+
+def test_tapping_the_row_text_leaves_developer_mode_on(
+    page: Page, live_kiosk_server: LiveKioskServer, rig: FakeTapBranch
+) -> None:
+    """Only the switch turns it off: turning it back on takes seven taps."""
+    open_settings(page, live_kiosk_server)
+    page.click("#settingsDeveloper .display-row span")
+    expect(page.locator("#developerModeSwitch")).to_be_checked()
+    expect(page.locator("#settingsDeveloper")).to_be_visible()
+    assert rig.mode_file.exists()
