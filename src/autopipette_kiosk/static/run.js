@@ -15,6 +15,7 @@
 (() => {
   let selected = null; // highlighted on the Protocols page
   let loaded = null;   // on the Run page, what Run starts
+  let loadedErrors = 0; // error findings in `loaded`: Run warns (issue #285)
   let protocols = [];
   let folder = '';
 
@@ -80,16 +81,10 @@
       item.className = 'protocol-item';
       item.dataset.filename = protocol.filename;
       item.classList.toggle('selected', selected === protocol.filename);
-      const icon = document.createElement('span');
-      icon.className = 'protocol-icon';
-      icon.textContent = protocol.name.slice(0, 2);
       const name = document.createElement('span');
       name.className = 'protocol-name';
       name.textContent = protocol.name;
-      const ext = document.createElement('span');
-      ext.className = 'protocol-ext';
-      ext.textContent = '.pipette';
-      item.append(icon, name, ext);
+      item.append(name);
       item.addEventListener('click', () => selectProtocol(item, protocol.filename));
       list.appendChild(item);
     });
@@ -107,8 +102,14 @@
     nameEl.classList.remove('placeholder');
     document.getElementById('checkBtn').disabled = false;
     document.getElementById('loadBtn').disabled = blocked(App.getStatus());
-    document.getElementById('findingsList').innerHTML = '';
   }
+
+  // Check results replace the list rather than squeeze it (issue #285).
+  function showCheckPanel(show) {
+    document.getElementById('protocolPanel').hidden = show;
+    document.getElementById('checkPanel').hidden = !show;
+  }
+  document.getElementById('checkBackBtn').addEventListener('click', () => showCheckPanel(false));
 
   async function validate(filename) {
     const res = await fetch('/validate', {
@@ -137,6 +138,7 @@
     const error = document.getElementById('protocolInfoError');
     card.hidden = true;
     error.hidden = true;
+    loadedErrors = 0;
     renderStatusCard(App.getStatus());
     App.switchTo('run');
     try {
@@ -155,6 +157,8 @@
       // Errors and warnings only: info findings (a break line) aren't news.
       const serious = (data.findings || []).filter(f => f.severity !== 'info');
       tipsEl.append(...findingItems(serious));
+      loadedErrors = serious.filter(f => f.severity === 'error').length;
+      renderStatusCard(App.getStatus());
       card.hidden = !data.description && !tips.length && !serious.length;
       if (tips.some(([, t]) => t.needed > t.left)) {
         error.textContent = 'Not enough tips: reload the tipbox and reset it on the Tips tab.';
@@ -194,6 +198,10 @@
     post(data.paused ? '/run/resume' : '/run/pause');
   });
 
+  document.getElementById('runFindingsBtn').addEventListener('click', () => {
+    document.querySelector('#protocolInfoCard .finding-item.error')?.scrollIntoView({ block: 'center' });
+  });
+
   App.confirmTap(document.getElementById('cancelBtn'), {
     question: 'Cancel run?', yes: 'Yes, cancel', no: 'Keep running',
     onYes: () => post('/run/cancel'),
@@ -207,6 +215,7 @@
     if (!selected) return;
     const list = document.getElementById('findingsList');
     list.innerHTML = '<div class="empty-state">Checking…</div>';
+    showCheckPanel(true);
     try {
       const data = await validate(selected);
       renderFindings(data.findings || []);
@@ -340,8 +349,14 @@
     icon.classList.toggle('spinning', active && !paused);
     renderProgress(data, active);
 
-    document.getElementById('runBtnLabel').textContent =
-      active ? (paused ? 'Resume' : 'Pause') : 'Run';
+    // A loaded protocol with error findings still runs (issue #88), but
+    // the button says so (issue #285).
+    const warn = !active && !!loaded && loadedErrors > 0;
+    document.getElementById('runBtnLabel').textContent = active ? (paused ? 'Resume' : 'Pause')
+      : warn ? `Run anyway: ${loadedErrors} error${loadedErrors === 1 ? '' : 's'}` : 'Run';
+    document.getElementById('runBtn').classList.toggle('btn-warn', warn);
+    document.getElementById('runBtn').classList.toggle('btn-primary', !warn);
+    document.getElementById('runFindingsBtn').hidden = !warn;
     document.getElementById('runBtnIcon').setAttribute(
       'd', active && !paused ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M8 5v14l11-7z');
     // Until Klipper reports the print started there's nothing to pause,
