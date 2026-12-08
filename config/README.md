@@ -71,6 +71,16 @@ also sets the speed of `clear_syringe`'s endstop move (issue #178), not the
 dispense speed. On a stage-2 plunger it sets the speed of homing's move back
 to zero; physical `G28` homing is set by Klipper's own configuration.
 
+### Pipette air-gap speed
+
+`syringe.speed_air_gap` in a pipette file is the speed, in mm/s, of every
+draw that is only air: the pre- and post-aspirate air gaps, the fresh pre-gap
+after a prewet, the post-gap redrawn between split dispenses, and the
+stage-2 air gaps drawn while Z moves. Liquid is still drawn at
+`speed_aspirate`. Omitted or `null`, air is drawn at `speed_aspirate`, as
+before. A liquid file can't override it. Its range scales with `lead_mm`
+like the other syringe speeds.
+
 ### Gantry speed units
 
 Gantry `speed_xy`, `speed_z` and `speed_max` are **mm/min**; accelerations
