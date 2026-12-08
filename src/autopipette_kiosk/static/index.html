@@ -149,45 +149,50 @@ STOP<span class="stop-sub">unavailable</span>
 
     <!-- Run page: the loaded protocol, its status and the run controls -->
     <div class="page active" id="page-run">
+      <!-- The run's column beside the deck camera, sized to fit 800x480 with
+           the camera on and no scrolling (issue #276). -->
       <div class="run-panel">
-        <div class="card selection-display">
-          <div class="selection-label">Protocol</div>
-          <div class="selection-name" id="runProtocolName">Load one from the Protocols tab</div>
-        </div>
+        <div class="run-main">
+          <div class="card selection-display">
+            <div class="selection-label">Protocol</div>
+            <div class="selection-name placeholder" id="runProtocolName">Load one from the Protocols tab</div>
+          </div>
 
-        <div class="run-info-row">
           <div class="card protocol-info-card" id="protocolInfoCard" hidden>
             <div class="protocol-info-description" id="protocolInfoDescription"></div>
             <div class="protocol-info-tips" id="protocolInfoTips"></div>
           </div>
-          <!-- Deck camera (issue #242): hidden without one; tap for full screen. -->
-          <button type="button" class="camera-panel" id="cameraPanel" hidden
-                  aria-label="Deck camera: tap for full screen">
-            <img id="cameraImg" alt="Deck camera">
-          </button>
-        </div>
-        <div class="card protocol-info-error" id="protocolInfoError" hidden></div>
+          <div class="card protocol-info-error" id="protocolInfoError" hidden></div>
 
-        <div class="card status-card">
-          <div class="status-icon idle" id="statusIcon" data-icon="idle"><svg class="icon" aria-hidden="true"><use href="#i-idle"/></svg></div>
-          <div class="status-body">
-            <div class="status-state idle" id="statusState">Idle</div>
-            <div class="status-msg" id="statusMsg">No protocol running</div>
+          <div class="card status-card">
+            <div class="status-icon idle" id="statusIcon" data-icon="idle"><svg class="icon" aria-hidden="true"><use href="#i-idle"/></svg></div>
+            <div class="status-body">
+              <div class="status-state idle" id="statusState">Idle</div>
+              <div class="status-msg" id="statusMsg">No protocol running</div>
+            </div>
           </div>
+
+          <div class="run-progress" id="runProgress" hidden>
+            <progress id="progressBar" max="100" aria-label="Estimated progress"></progress>
+            <div class="progress-label" id="progressLabel"></div>
+          </div>
+
+          <div class="run-actions">
+            <button class="btn btn-primary btn-lg run-btn" id="runBtn" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path id="runBtnIcon" d="M8 5v14l11-7z"/></svg>
+              <span id="runBtnLabel">Run</span>
+            </button>
+            <button class="btn btn-secondary btn-lg" id="runFindingsBtn" hidden>Errors</button>
+            <button class="btn btn-secondary btn-lg" id="cancelBtn" disabled>Cancel</button>
+          </div>
+          <div class="run-control-feedback" id="runFeedback" role="status"></div>
         </div>
 
-        <progress id="progressBar" max="100" aria-label="Estimated progress" hidden></progress>
-        <div class="progress-label" id="progressLabel"></div>
-
-        <div class="run-actions">
-          <button class="btn btn-primary btn-lg run-btn" id="runBtn" disabled>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path id="runBtnIcon" d="M8 5v14l11-7z"/></svg>
-            <span id="runBtnLabel">Run</span>
-          </button>
-          <button class="btn btn-secondary btn-lg" id="runFindingsBtn" hidden>Errors</button>
-          <button class="btn btn-secondary btn-lg" id="cancelBtn" disabled>Cancel</button>
-        </div>
-        <div class="run-control-feedback" id="runFeedback" role="status"></div>
+        <!-- Deck camera (issue #242): hidden without one; tap for full screen. -->
+        <button type="button" class="camera-panel" id="cameraPanel" hidden
+                aria-label="Deck camera: tap for full screen">
+          <img id="cameraImg" alt="Deck camera">
+        </button>
       </div>
     </div>
 
