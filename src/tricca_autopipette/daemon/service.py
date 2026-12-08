@@ -4584,16 +4584,17 @@ class AutoPipetteService:
         # Captured once for the whole file, not per line: attaching/
         # detaching a handler on every line means every one of them touches
         # logging's process-wide lock for no behavioral benefit.
-        # setLevel(WARNING) is load-bearing, not just belt-and-suspenders --
+        # setLevel(INFO) is load-bearing, not just belt-and-suspenders --
         # a logger with no explicit level of its own inherits the *root*
         # logger's configured level (e.g. `tapd --log-level ERROR`), and
         # Python's logging gates on that *before* any handler ever sees the
         # record -- attaching a handler alone wouldn't be enough to still
-        # capture WARNINGs under a quieter root configuration.
+        # capture WARNINGs (or the INFO-level `finding` notes, e.g. an
+        # automatic drawer move) under a quieter root configuration.
         autopipette_logger = logging.getLogger(AutoPipette.__module__)
         warning_capture = _LineWarningCapture()
         original_level = autopipette_logger.level
-        autopipette_logger.setLevel(logging.WARNING)
+        autopipette_logger.setLevel(logging.INFO)
         autopipette_logger.addHandler(warning_capture)
         try:
             with (
@@ -4687,7 +4688,9 @@ class AutoPipetteService:
         as informational findings rather than executed.
         A WARNING the domain layer logs while dispatching the line (e.g.
         ``AutoPipette.fit_air_volumes`` shrinking an air gap) is captured and
-        recorded as a "warning" finding too, the same translation this
+        recorded as a "warning" finding too (and an INFO record carrying
+        ``extra={"finding": "info"}``, e.g. an automatic drawer move, as an
+        "info" one), the same translation this
         method already does for a raised exception ("error") or a soft
         ``CommandResult(ok=False)`` ("warning") -- no new per-check logic,
         just one more source translated into the same finding shape. Drained
@@ -4748,8 +4751,8 @@ class AutoPipetteService:
             # checked as the next line's G-code.
             self._autopipette.get_gcode()
 
-        for message in warning_capture.drain():
-            findings.append(_finding(line_number, command_name, "warning", message))
+        for severity, message in warning_capture.drain():
+            findings.append(_finding(line_number, command_name, severity, message))
 
         if error_message is not None:
             findings.append(_finding(line_number, command_name, "error", error_message))
@@ -5254,6 +5257,10 @@ def _curve(volumes_ul: list[float], travel_mm: list[float]) -> dict[str, Any]:
 class _LineWarningCapture(logging.Handler):
     """Collects WARNING+ log messages emitted while dispatching one line.
 
+    Also collects INFO records logged with ``extra={"finding": "info"}``
+    (e.g. ``AutoPipette.ensure_drawer_at_stop``'s automatic drawer move),
+    as "info" findings; other INFO records are ignored.
+
     Attached to ``AutoPipette.__module__``'s logger (scoped narrowly to the
     domain layer, not the root logger, so it doesn't also double-count this
     module's own "Unknown command" warning, which
@@ -5266,8 +5273,8 @@ class _LineWarningCapture(logging.Handler):
 
     def __init__(self) -> None:
         """Initialize with an empty capture buffer."""
-        super().__init__(level=logging.WARNING)
-        self._messages: list[str] = []
+        super().__init__(level=logging.INFO)
+        self._messages: list[tuple[Literal["warning", "info"], str]] = []
 
     def emit(self, record: logging.LogRecord) -> None:
         """Record one log message's rendered text.
@@ -5275,14 +5282,17 @@ class _LineWarningCapture(logging.Handler):
         Args:
             record: The captured log record.
         """
-        self._messages.append(record.getMessage())
+        if record.levelno >= logging.WARNING:
+            self._messages.append(("warning", record.getMessage()))
+        elif getattr(record, "finding", None) == "info":
+            self._messages.append(("info", record.getMessage()))
 
-    def drain(self) -> list[str]:
+    def drain(self) -> list[tuple[Literal["warning", "info"], str]]:
         """Return and clear the messages captured since the last drain.
 
         Returns:
-            The messages captured since construction or the last call to
-            this method, in order.
+            ``(severity, message)`` pairs captured since construction or the
+            last call to this method, in order.
         """
         messages, self._messages = self._messages, []
         return messages

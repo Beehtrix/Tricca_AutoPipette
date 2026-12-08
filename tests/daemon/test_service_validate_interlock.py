@@ -138,8 +138,37 @@ def test_one_finding_per_violation_with_its_line(svc: AutoPipetteService) -> Non
             "Klipper will refuse this (I4): home Z and raise the tip before "
             "homing plates (Z 5 > z_safe 0).",
         ),
-        # Line 7's aspirate no longer errs: pipetting moves plate2 to work_b
-        # itself (raising the tip first), so there is nothing to refuse.
+        # Pipetting moves plate2 to work_b itself (issue #324): a note, not
+        # an error.
+        (
+            7,
+            "info",
+            "Moving drawer plate2 to stop 'work_b' (120 mm) for 'sample_plate'.",
+        ),
+    ]
+
+
+def test_an_automatic_drawer_move_is_still_checked_against_the_interlock(
+    svc: AutoPipetteService, tmp_path: Path
+) -> None:
+    # The automatic move is reported, and the descent after it is still
+    # checked: plate1 left off its tip-safe stops is an I2 refusal.
+    (tmp_path / "auto.pipette").write_text(
+        "next_tip\nplate_move plate2 load\nplate_move plate1 100\n"
+        "aspirate 10 sample_plate\n"
+    )
+    assert findings(svc, "auto.pipette") == [
+        (
+            4,
+            "info",
+            "Moving drawer plate2 to stop 'work_b' (120 mm) for 'sample_plate'.",
+        ),
+        (
+            4,
+            "error",
+            "Klipper will refuse this (I2): plate1 not at a tip-safe position "
+            "(100 mm).",
+        ),
     ]
 
 

@@ -921,7 +921,12 @@ class AutoPipette:
         needed = self.location_manager.drawer_move_needed(name)
         if needed is None:
             return
-        drawer, _stop, required, _actual = needed
+        drawer, stop, required, _actual = needed
+        # `finding` makes validate_protocol report this as an "info" finding.
+        self.logger.info(
+            f"Moving drawer {drawer} to stop '{stop}' ({required:g} mm) for '{name}'.",
+            extra={"finding": "info"},
+        )
         axes = self.location_manager.axis_config
         self.raise_tip((axes.z_safe if axes is not None else None) or 0.0)
         self.plate_move(drawer, required)

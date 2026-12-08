@@ -160,6 +160,32 @@ class TestAutoMove:
         assert [t.dest for t in resolved] == ["bay_b"]
         assert _lines(ap) == []
 
+    def test_tip_pickup_moves_the_tipbox_drawer(self, ap: AutoPipette) -> None:
+        ap.location_manager.drawer_links["tipbox"] = ("plate3", "in")
+        ap.state.tip_state = TipState.DETACHED
+
+        ap.next_tip("tipbox")
+
+        assert "PLATE_MOVE PLATE=plate3 POS=100.0" in _lines(ap)
+
+    def test_returning_a_tip_moves_its_box_drawer_back(self, ap: AutoPipette) -> None:
+        ap.location_manager.drawer_links["tipbox"] = ("plate3", "in")
+        ap.state.tip_state = TipState.DETACHED
+        ap.next_tip("tipbox")
+        ap.location_manager.drawer_positions["plate3"] = 0.0
+        ap.get_gcode()
+
+        ap.return_tip()
+
+        assert "PLATE_MOVE PLATE=plate3 POS=100.0" in _lines(ap)
+
+    def test_disposing_a_tip_moves_the_waste_drawer(self, ap: AutoPipette) -> None:
+        ap.location_manager.drawer_links["waste"] = ("plate3", "in")
+
+        ap.dispose_tip()
+
+        assert "PLATE_MOVE PLATE=plate3 POS=100.0" in _lines(ap)
+
     def test_splits_validation_still_rejects_an_undefined_drawer(
         self, ap: AutoPipette
     ) -> None:
