@@ -54,11 +54,13 @@ from tricca_autopipette.core.autopipette import AutoPipette
 from tricca_autopipette.core.coordinate import Coordinate
 from tricca_autopipette.core.gcode_commands import GCodeCommands
 from tricca_autopipette.core.pipette_models import AbsolutePlunger, TipState
+from tricca_autopipette.daemon.moonraker_state import AxisConfig, PlateAxis
 
 GOLDEN = Path(__file__).parents[1] / "fixtures" / "gcode" / "autopipette_emission.gcode"
 EXTRA_AXIS_GOLDEN = GOLDEN.with_name("extra_axis_emission.gcode")
 STAGE2_GOLDEN = GOLDEN.with_name("stage2_plunger_emission.gcode")
 COORDINATED_GOLDEN = GOLDEN.with_name("stage2_coordinated_air_gap_emission.gcode")
+AUTO_DRAWER_GOLDEN = GOLDEN.with_name("auto_drawer_move_emission.gcode")
 
 
 _NUMBER = re.compile(r"-?\d+(\.\d+)?")
@@ -183,6 +185,45 @@ def test_stage2_coordinated_air_gap_emission(pipette_with_plates: AutoPipette) -
     actual_text, actual_numbers = _split_numbers(text)
     golden_text, golden_numbers = _split_numbers(
         COORDINATED_GOLDEN.read_text(encoding="utf-8")
+    )
+    assert actual_text == golden_text
+    for actual, golden in zip(actual_numbers, golden_numbers, strict=True):
+        assert math.isclose(actual, golden, rel_tol=1e-9), (actual, golden)
+
+
+def test_auto_drawer_move_emission(pipette_with_plates: AutoPipette) -> None:
+    """Pipetting moves a linked drawer to its stop first (issue #324).
+
+    ``plate_a`` is linked to plate2's ``work`` stop (120 mm) with the drawer
+    out at 0. Reviewed by hand: before any XY travel the tip rises to
+    ``z_safe`` (2) in absolute mode, then a single ``PLATE_MOVE`` (never a
+    bypass command) takes plate2 to 120; the aspirate then runs as usual.
+    """
+    ap = pipette_with_plates
+    lm = ap.location_manager
+    lm.set_axis_config(
+        AxisConfig(
+            plates=(PlateAxis("plate2", "V", 0.0, 400.0, (0.0, 120.0)),),
+            z_safe=2.0,
+            park_tol=0.1,
+        )
+    )
+    lm.apply_locations_data(
+        {"drawers": {"plate2": {"stops": {"work": 120}, "pipetting": ["work"]}}},
+        source="deck.json",
+    )
+    lm.drawer_links["plate_a"] = ("plate2", "work")
+    lm.drawer_positions = {"plate2": 0.0}
+    ap.state.tip_state = TipState.ATTACHED
+    ap.get_gcode()
+
+    ap.aspirate_volume(
+        20.0, "plate_a", 0, 0, pre_air_gap_ul=0.0, post_air_gap_ul=0.0, prewet_cycles=0
+    )
+
+    actual_text, actual_numbers = _split_numbers(_as_written(ap.get_gcode()))
+    golden_text, golden_numbers = _split_numbers(
+        AUTO_DRAWER_GOLDEN.read_text(encoding="utf-8")
     )
     assert actual_text == golden_text
     for actual, golden in zip(actual_numbers, golden_numbers, strict=True):
