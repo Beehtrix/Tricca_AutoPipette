@@ -58,6 +58,7 @@ _BUILDER_TO_COMMAND: dict[str, str] = {
     "set": "set",
     "coor": "coor",
     "plate": "plate",
+    "reset_dip": "reset_dip",
     "reset_plate": "reset_plate",
     "reset_plates": "reset_plates",
     "del_loc": "del_loc",

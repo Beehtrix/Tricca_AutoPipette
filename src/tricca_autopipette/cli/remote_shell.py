@@ -321,6 +321,13 @@ class RemoteTapShell(Cmd):
         """Define a plate at a named location."""
         self._call_and_print(self.requests.plate(args_from_namespace(PlateArgs, args)))
 
+    @with_argparser(TAPCmdParsers.parser_reset_dip)  # type: ignore[arg-type]
+    def do_reset_dip(self, args: ResetPlateArgs) -> None:
+        """Reset a plate's cylinder dip tracker to dip_top (e.g. after a top-up)."""
+        self._call_and_print(
+            self.requests.reset_dip(args_from_namespace(ResetPlateArgs, args))
+        )
+
     @with_argparser(TAPCmdParsers.parser_reset_plate)  # type: ignore[arg-type]
     def do_reset_plate(self, args: ResetPlateArgs) -> None:
         """Reset a plate's current position to the origin well."""
