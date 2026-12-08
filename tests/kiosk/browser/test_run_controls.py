@@ -107,6 +107,9 @@ def test_progress_shows_percent_and_time_left(
 ) -> None:
     page.clock.install()
     page.goto(live_kiosk_server.url)
+    # Stop the clock so only fast_forward moves it: real time passing on a
+    # loaded machine would otherwise skew the time-left estimate.
+    page.clock.pause_at(page.evaluate("Date.now()") + 1000)
     label = page.locator("#progressLabel")
 
     _push(live_control_plane, progress=0.1)
@@ -127,6 +130,9 @@ def test_paused_time_is_not_counted(
 ) -> None:
     page.clock.install()
     page.goto(live_kiosk_server.url)
+    # Stop the clock so only fast_forward moves it: real time passing on a
+    # loaded machine would otherwise skew the time-left estimate.
+    page.clock.pause_at(page.evaluate("Date.now()") + 1000)
     label = page.locator("#progressLabel")
     _push(live_control_plane, progress=0.1)
     expect(label).to_have_text("10%")

@@ -17,11 +17,14 @@ import dataclasses
 import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from cmd2 import Cmd2ArgumentParser
 
-from tricca_autopipette.core.pipette_models import TipEnd
+if TYPE_CHECKING:
+    # Type-only: pipette_models pulls in pydantic, which `tap` never needs
+    # (issue #327).
+    from tricca_autopipette.core.pipette_models import TipEnd
 
 _AIR_GAP_RISE_HELP = (
     "Stage-2 plunger only: draw the air gaps while Z moves this many mm above "
@@ -1039,6 +1042,12 @@ class TAPCmdParsers:
         type=finite_float,
         help="Column-to-column spacing in mm (default: 9.0)",
     )
+
+    parser_reset_dip: Cmd2ArgumentParser = Cmd2ArgumentParser(
+        prog="reset_dip",
+        description="Reset a plate's cylinder dip tracker to dip_top.",
+    )
+    parser_reset_dip.add_argument("name", type=str, help="Plate or singleton name")
 
     parser_reset_plate: Cmd2ArgumentParser = Cmd2ArgumentParser(
         description="Reset a plate's current position to the origin well."
