@@ -130,7 +130,7 @@ class TestSettingsRoutes:
         ).json()
 
         assert result["ok"] is True
-        assert "init" in result["message"]
+        assert "Home the machine" in result["message"]
 
     def test_switch_system_to_an_unknown_profile_is_refused(
         self, kiosk_client: TestClient
