@@ -319,7 +319,7 @@ def require_homed(
                 if self._homing_invalidated:  # pyright: ignore[reportPrivateUsage]
                     raise NotHomedError(
                         command_name,
-                        "homing invalidated by a pipette/gantry/system config change",
+                        "Homing invalidated by a pipette/gantry/system config change",
                     )
                 homed = (
                     self.moonraker_state is not None and self.moonraker_state.is_homed()
@@ -378,7 +378,7 @@ def require_plunger_homed(
             if not batch:
                 self._sync_plunger()  # pyright: ignore[reportPrivateUsage]
             if ap.plunger is not None and ap.plunger.position_mm is None:
-                raise NotHomedError(command_name, "plunger not homed")
+                raise NotHomedError(command_name, "Plunger not homed")
             try:
                 return func(self, *args, **kwargs)
             except BaseException:
@@ -1109,7 +1109,7 @@ class AutoPipetteService:
         if self._homing_invalidated:
             raise NotHomedError(
                 command_name,
-                "homing invalidated by a pipette/gantry/system config change",
+                "Homing invalidated by a pipette/gantry/system config change",
             )
         state = self.moonraker_state
         if state is None or "z" not in state.homed_axes:

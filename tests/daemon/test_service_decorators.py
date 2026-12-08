@@ -170,7 +170,7 @@ class TestExtraAxisGates:
         service.moonraker_state.homed_plates = {"plate1"}
 
         service.require_plates_homed("plate_move", ["plate1"])  # passes
-        with pytest.raises(NotHomedError, match="Plate2 not homed"):
+        with pytest.raises(NotHomedError, match="plate2 not homed"):
             service.require_plates_homed("plate_move", ["plate1", "plate2"])
 
     def test_plate_gate_needs_gantry_z_homed_first(

@@ -175,7 +175,7 @@ class TestPlateMove:
         self, svc: AutoPipetteService, fake: FakeMoonrakerState
     ) -> None:
         fake.homed_plates = {"plate1"}
-        with pytest.raises(NotHomedError, match="Plate2 not homed"):
+        with pytest.raises(NotHomedError, match="plate2 not homed"):
             svc.plate_move(move("plate2", "load"))
         assert "plate2" not in model(svc)
 
@@ -263,7 +263,7 @@ class TestRelativePlateMove:
     ) -> None:
         fake.positions = {"V": 120.0}
         fake.homed_plates = {"plate1"}
-        with pytest.raises(NotHomedError, match="Plate2 not homed"):
+        with pytest.raises(NotHomedError, match="plate2 not homed"):
             svc.plate_move(move("V", "1", rel=True))
 
     def test_tap_parser_takes_a_negative_offset(self) -> None:
@@ -283,7 +283,7 @@ class TestPlatesIn:
         self, svc: AutoPipetteService, fake: FakeMoonrakerState
     ) -> None:
         fake.homed_plates = {"plate2"}
-        with pytest.raises(NotHomedError, match="Plate1 not homed"):
+        with pytest.raises(NotHomedError, match="plate1 not homed"):
             svc.plates_out()
 
     def test_not_configured(self, service: AutoPipetteService) -> None:

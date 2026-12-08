@@ -280,14 +280,15 @@ class NotHomedError(AutoPipetteError):
         first."
     """
 
-    def __init__(self, command_name: str, reason: str = "pipette not homed") -> None:
+    def __init__(self, command_name: str, reason: str = "Pipette not homed") -> None:
         """Initialize the error with the blocked command's name.
 
         Args:
             command_name: Name of the command that was blocked.
-            reason: Why the pipette counts as unhomed.
+            reason: Why the pipette counts as unhomed, used as written so a
+                plate name stays exactly as configured ("plate1 not homed").
         """
         self.command_name = command_name
         # Client-neutral advice (issue #283): the kiosk has a Home button,
         # `tap` has `init`/`home all`.
-        super().__init__(f"{reason[:1].upper()}{reason[1:]}. Home the machine first.")
+        super().__init__(f"{reason}. Home the machine first.")

@@ -107,4 +107,4 @@ class TestNotHomedError:
 
     def test_reason_leads_the_message(self) -> None:
         err = NotHomedError("plate_move", "plate1 not homed")
-        assert str(err) == "Plate1 not homed. Home the machine first."
+        assert str(err) == "plate1 not homed. Home the machine first."
