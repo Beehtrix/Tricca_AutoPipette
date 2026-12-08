@@ -22,7 +22,7 @@ import logging
 import sys
 
 from tricca_autopipette.cli.remote_shell import RemoteTapShell
-from tricca_autopipette.daemon.control_server import DEFAULT_HOST, DEFAULT_PORT
+from tricca_autopipette.daemon.control_requests import DEFAULT_HOST, DEFAULT_PORT
 
 DEFAULT_LOG_FILE = "app.log"
 LOG_FORMAT = "%(asctime)s [%(module)s] %(levelname)s: %(message)s"

@@ -48,6 +48,7 @@ from tricca_autopipette.commands.tap_cmd_parsers import (
     WaitArgs,
 )
 from tricca_autopipette.daemon.build_switch import BuildSwitch
+from tricca_autopipette.daemon.control_requests import DEFAULT_HOST, DEFAULT_PORT
 from tricca_autopipette.daemon.service import (
     AutoPipetteService,
     CommandResult,
@@ -55,9 +56,6 @@ from tricca_autopipette.daemon.service import (
 )
 
 logger = logging.getLogger(__name__)
-
-DEFAULT_HOST = "127.0.0.1"
-DEFAULT_PORT = 8765
 
 
 @dataclasses.dataclass(frozen=True)
