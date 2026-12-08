@@ -214,7 +214,7 @@ class TestExtraAxisGates:
         def op(self: AutoPipetteService) -> CommandResult:
             return CommandResult(ok=True, message="moved")
 
-        with pytest.raises(NotHomedError, match="plunger not homed"):
+        with pytest.raises(NotHomedError, match="Plunger not homed"):
             op(service)
         service.moonraker_state.plunger_homed = True
         assert op(service).ok is True
