@@ -89,6 +89,22 @@ _BRANCH_TIMEOUT = 45.0
 WEBSOCKET_TIMEOUT_SECONDS = 10
 
 
+def _run_message(status: dict[str, Any]) -> str:
+    """A run status's message, naming its protocol (issue #275).
+
+    Args:
+        status: A ``run.*`` reply or ``notify_run_status`` push.
+
+    Returns:
+        The message, with `` (<filename>)`` added unless it already names it.
+    """
+    message = str(status.get("message", ""))
+    filename = status.get("filename")
+    if filename and filename not in message:
+        return f"{message} ({filename})"
+    return message
+
+
 class RemoteTapShell(Cmd):
     """Interactive shell that proxies commands to a running `tapd` daemon.
 
@@ -166,7 +182,7 @@ class RemoteTapShell(Cmd):
         if not notification:
             return
         status = notification.get("status")
-        message = notification.get("message", "")
+        message = _run_message(notification)
         if (status, message) != self._last_run_alert:
             self._last_run_alert = (status, message)
             self.add_alert(msg=f"[run:{status}] {message}")
@@ -989,7 +1005,7 @@ class RemoteTapShell(Cmd):
         result = as_dict(raw_result)
         if "status" in result:
             # run.*-shaped reply: {"status", "message", "run_id", "filename"}.
-            self.poutput(f"{result.get('status')}: {result.get('message', '')}")
+            self.poutput(f"{result.get('status')}: {_run_message(result)}")
         elif "message" in result:
             # CommandResult-shaped reply: {"ok", "message", "data"}, as
             # returned by the structured movement.*/etc. methods.
