@@ -36,11 +36,8 @@ from tricca_autopipette.core.pipette_constants import (
     DefaultPaths,
     LocalConfigRoots,
 )
-from tricca_autopipette.daemon.control_server import (
-    DEFAULT_HOST,
-    DEFAULT_PORT,
-    ControlServer,
-)
+from tricca_autopipette.daemon.control_requests import DEFAULT_HOST, DEFAULT_PORT
+from tricca_autopipette.daemon.control_server import ControlServer
 from tricca_autopipette.daemon.service import AutoPipetteService
 
 DEFAULT_LOG_FILE = "tapd.log"

@@ -452,7 +452,7 @@ class TestSettings:
             "key": "speed_xy",
             "value": 38000.0,
             "min": 100,
-            "max": 38000,
+            "max": 39000,
             "category": "system",
             "filename": DefaultFilenames.CONFIG_SYSTEM,
             "key_path": "gantry.speed_xy",
@@ -542,6 +542,14 @@ class TestSettings:
             "liquids", "methanol.json", "speed_dispense", 150
         ).ok
 
+    def test_the_air_gap_speed_is_listed_unset_with_the_aspirate_range(
+        self, svc: AutoPipetteService
+    ) -> None:
+        """Issue #322: the kiosk and `tap` settings list show it."""
+        field = _field(_settings(svc), "pipette", "syringe.speed_air_gap")
+
+        assert (field["value"], field["min"], field["max"]) == (None, 0.25, 50)
+
     def test_a_system_liquid_override_is_where_the_liquid_is_edited(
         self, svc: AutoPipetteService
     ) -> None:
@@ -561,6 +569,7 @@ class TestSettings:
         [
             ("gantry", "speed_z", None, 9000.0),
             ("pipette", "syringe.speed_aspirate", None, 30.0),
+            ("pipette", "syringe.speed_air_gap", None, 40.0),
             ("pipette", "servo.angle_eject", None, 120),
             ("liquids", "pre_air_gap_ul", "water", 3.0),
         ],
