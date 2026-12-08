@@ -668,7 +668,7 @@ class AutoPipette:
         plunger = self.plunger
         assert plunger is not None
         if plunger.position_mm is None:
-            raise NotHomedError("plunger move", "plunger not homed")
+            raise NotHomedError("plunger move", "Plunger not homed")
         low, high = plunger.position_min, min(plunger.position_max, 0.0)
         if low - _PLUNGER_EPS_MM <= target_mm <= high + _PLUNGER_EPS_MM:
             # Rounded to well under a microstep, so the curve fit's float
@@ -1111,7 +1111,7 @@ class AutoPipette:
 
         if self.plunger is not None:
             if self.plunger.position_mm is None:
-                raise NotHomedError("plunger move", "plunger not homed")
+                raise NotHomedError("plunger move", "Plunger not homed")
             self.move_plunger_to(
                 self.plunger.position_mm + distance, speed, accel, z_move
             )

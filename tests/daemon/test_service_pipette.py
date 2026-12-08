@@ -103,7 +103,7 @@ class TestAspirate:
         result = service_with_plates.aspirate(_aspirate_args())
 
         assert result.ok is False
-        assert "next_tip" in result.message
+        assert "Pick up a tip" in result.message
 
     def test_requires_homed_once_tip_attached(
         self, service_with_plates: AutoPipetteService
@@ -139,7 +139,7 @@ class TestDispense:
         result = service_with_plates.dispense(_dispense_args())
 
         assert result.ok is False
-        assert "aspirate" in result.message
+        assert "Aspirate first" in result.message
 
     def test_succeeds_after_aspirating(
         self, service_with_plates: AutoPipetteService

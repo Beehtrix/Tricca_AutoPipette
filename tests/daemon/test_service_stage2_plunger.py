@@ -81,7 +81,7 @@ class TestStageSelection:
     ) -> None:
         _configure(svc, STAGE2, homed=False)
 
-        with pytest.raises(NotHomedError, match="plunger not homed"):
+        with pytest.raises(NotHomedError, match="Plunger not homed"):
             svc.aspirate(ASPIRATE_20)
         assert svc._autopipette.get_gcode() == []
 

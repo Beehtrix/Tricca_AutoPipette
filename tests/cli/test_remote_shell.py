@@ -247,7 +247,7 @@ class TestRunLifecycleAlerts:
         shell.onecmd_plus_hooks("run does_not_exist.pipette")
 
         err = capsys.readouterr().err
-        assert "FileNotFoundError" in err
+        assert "Protocol not found" in err
         assert "does_not_exist.pipette" in err
 
     def test_do_run_without_a_filename_reports_usage_locally(
@@ -416,7 +416,7 @@ class TestStructuredCommands:
         shell.onecmd_plus_hooks("move 10 10 10")
 
         err = capsys.readouterr().err
-        assert "NotHomedError" in err
+        assert "NotHomedError" not in err  # message only (issue #283)
         assert "not homed" in err
 
 
@@ -482,7 +482,7 @@ class TestRpcErrorSurfacing:
 
         shell.onecmd_plus_hooks("stop")
 
-        assert "RuntimeError" in capsys.readouterr().err
+        assert "WebSocket not connected" in capsys.readouterr().err
 
 
 class TestUtilityCommands:
@@ -684,7 +684,7 @@ class TestLiveConfigCommands:
     ) -> None:
         shell.onecmd_plus_hooks("load_pipette default_pipette.json")
 
-        assert "Run 'init' before moving" in _output(shell)
+        assert "Home the machine before moving" in _output(shell)
 
     def test_switch_system(
         self,
