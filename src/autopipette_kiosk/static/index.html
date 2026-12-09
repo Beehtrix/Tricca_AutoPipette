@@ -42,10 +42,12 @@
     <button class="pill pipette-pill" id="pipettePill" title="Active pipette: tap to switch">
       <span id="pipettePillLabel">…</span>
     </button>
-    <div class="pill status-pill idle" id="statusPill">
-      <div class="status-pill-dot" id="statusPillDot"></div>
+    <!-- Tappable: two clamped lines can clip a long reason, so a tap opens it
+         in full on the notice line (#355). -->
+    <button type="button" class="pill status-pill idle" id="statusPill">
+      <span class="status-pill-dot" id="statusPillDot"></span>
       <span id="statusPillLabel">Idle</span>
-    </div>
+    </button>
     <button class="btn btn-secondary btn-lg home-btn" id="homeBtn" title="Home all axes (init)">
       <svg class="icon" aria-hidden="true"><use href="#i-home"/></svg>
       Home

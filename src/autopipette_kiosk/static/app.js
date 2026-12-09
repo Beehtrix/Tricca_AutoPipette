@@ -491,6 +491,12 @@ const App = (() => {
     new MutationObserver(syncStop).observe(root, { attributes: true, attributeFilter: ['class'] });
     syncStop();
     document.getElementById('noticeLine').addEventListener('click', () => notice(''));
+    // The pill's two clamped lines can clip a long reason, so a tap shows it
+    // whole on the notice line (#355). `title` holds the untruncated text.
+    document.getElementById('statusPill').addEventListener('click', () => {
+      const pill = document.getElementById('statusPill');
+      if (pill.title) notice(pill.title);
+    });
     document.getElementById('pauseResumeBtn').addEventListener('click', () => runControl('/run/resume', 'Resume sent'));
     confirmTap(document.getElementById('pauseCancelBtn'), {
       question: 'Cancel run?', yes: 'Yes, cancel', no: 'Keep running',

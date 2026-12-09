@@ -19,6 +19,36 @@ from playwright.sync_api import Page, expect
 from support.live_control_plane import LiveControlPlane
 from support.live_kiosk_server import LiveKioskServer
 
+PANEL = {"width": 800, "height": 480}
+# Klipper's own wording for a Home it refused; long enough to need the whole
+# pill's width on the 800x480 touch layout (issue #355).
+LONG_MESSAGE = (
+    "Move out of range: -12.500 20.000 5.000 [0.000] on a Home that Klipper refused"
+)
+
+# What the header and the pill actually measure on screen, so a widened header
+# is a failing test rather than something only a person notices.
+LAYOUT = """() => {
+  const box = (id) => {
+    const r = document.getElementById(id).getBoundingClientRect();
+    return {left: r.left, right: r.right, top: r.top, bottom: r.bottom,
+            width: r.width, height: r.height};
+  };
+  const label = document.getElementById('statusPillLabel');
+  const header = document.querySelector('header');
+  const page = document.querySelector('.shell');
+  return {
+    home: box('homeBtn'),
+    stop: box('stopBtn'),
+    pill: box('statusPill'),
+    label: box('statusPillLabel'),
+    lines: Math.round(label.getBoundingClientRect().height
+      / parseFloat(getComputedStyle(label).lineHeight)),
+    header: {scrollWidth: header.scrollWidth, clientWidth: header.clientWidth},
+    shell: {scrollWidth: page.scrollWidth, clientWidth: page.clientWidth},
+  };
+}"""
+
 
 def _push_last_job(plane: LiveControlPlane, state: str, message: str) -> None:
     plane.service._last_job = {
@@ -45,6 +75,51 @@ def test_a_failed_home_shows_klippers_message(
         "Endstop z3 still triggered after retract"
     )
     expect(page.locator("#statusPill")).to_have_class(re.compile(r"\berror\b"))
+
+
+def test_a_long_failed_job_message_keeps_home_out_from_under_stop(
+    page: Page,
+    live_kiosk_server: LiveKioskServer,
+    live_control_plane: LiveControlPlane,
+) -> None:
+    # A long reason must not widen the header past the STOP corner: Home has
+    # to stay tappable at 800x480 whatever Klipper's message says (#355).
+    page.set_viewport_size(PANEL)  # type: ignore[arg-type]
+    page.goto(live_kiosk_server.url)
+
+    _push_last_job(live_control_plane, "cancelled", LONG_MESSAGE)
+
+    expect(page.locator("#statusPillLabel")).to_have_text(LONG_MESSAGE)
+    layout = page.evaluate(LAYOUT)
+    assert layout["home"]["right"] <= layout["stop"]["left"], layout
+    assert layout["header"]["scrollWidth"] <= layout["header"]["clientWidth"] + 1, (
+        layout
+    )
+    assert layout["shell"]["scrollWidth"] <= layout["shell"]["clientWidth"], layout
+    # The reason still shows: the pill keeps its width and two lines of text.
+    assert layout["label"]["width"] > 0, layout
+    assert layout["label"]["right"] <= layout["pill"]["right"], layout
+    assert layout["lines"] <= 2, layout
+
+
+def test_tapping_the_pill_shows_the_whole_message(
+    page: Page,
+    live_kiosk_server: LiveKioskServer,
+    live_control_plane: LiveControlPlane,
+) -> None:
+    # Two clamped lines can clip the reason, so the pill itself opens it in
+    # full on the notice line (#355).
+    page.set_viewport_size(PANEL)  # type: ignore[arg-type]
+    page.goto(live_kiosk_server.url)
+    _push_last_job(live_control_plane, "cancelled", LONG_MESSAGE)
+    expect(page.locator("#statusPillLabel")).to_have_text(LONG_MESSAGE)
+
+    page.click("#statusPill")
+
+    notice = page.locator("#noticeLine")
+    expect(notice).to_contain_text(LONG_MESSAGE)
+    notice.click()
+    expect(notice).to_have_text("")
 
 
 def test_a_completed_job_leaves_the_pill_alone(
