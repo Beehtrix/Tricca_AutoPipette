@@ -752,99 +752,112 @@ html.disconnected #statusPill { opacity: 0.5; filter: grayscale(1); }
 }
 
 /* ── Deck page ──────────────────────────────────────────────────────────── */
-/* The slot grid (deck_grid set): compact fixed size, centered; deck.js sets
-   the row and column counts. */
-#deckGrid {
+/* Map on the left, details panel in the right half (#286). */
+.deck-main {
   display: grid;
-  gap: 8px;
-  width: 100%;
-  max-width: 420px;
-  height: 320px;
-  flex-shrink: 0;
-  align-self: center;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--gap);
+  flex: 1;
+  min-height: 0;
 }
+.deck-map { min-height: 0; display: flex; justify-content: center; }
+
+/* The slot grid (deck_grid set); deck.js sets the row and column counts. */
+#deckGrid { display: grid; gap: 8px; width: 100%; height: 100%; }
 .deck-slot {
   display: flex;
   flex-direction: column;
+  gap: 4px;
+  padding: 4px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   overflow: hidden;
   min-height: 0;
 }
-.deck-slot-label { font-size: var(--text-sm); font-weight: 700; color: var(--muted); padding: 2px 8px 0; flex-shrink: 0; }
+.deck-slot-label { font-size: var(--text-sm); font-weight: 700; color: var(--muted); padding: 0 4px; flex-shrink: 0; }
 .deck-slot-empty { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--muted); }
-.deck-slot-content {
-  flex: 1;
+
+/* A location: a labelled button, on the map or in a slot. */
+.deck-tile, .deck-slot-content {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 6px;
+  min-height: var(--tap);
+  padding: 4px 6px;
+  background: var(--surface2);
+  color: var(--text);
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  font: inherit;
   cursor: pointer;
-  min-height: 0;
 }
-.deck-slot-content.selected { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); outline: 2px solid var(--accent); }
-.deck-slot-content.is-tipbox { border-top: 3px solid var(--accent); }
-.deck-slot-name {
+.deck-tile.is-tipbox, .deck-slot-content.is-tipbox { border-color: var(--accent); }
+.deck-tile.selected, .deck-slot-content.selected {
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+  border-color: var(--accent-strong);
+  outline: 2px solid var(--accent-strong);
+}
+.deck-tile-name {
   font-size: var(--text-sm);
   font-weight: 700;
   font-family: var(--mono);
-  text-align: center;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 100%;
 }
-.deck-mini-grid { display: grid; gap: 1px; width: 100%; max-width: 60px; flex-shrink: 0; }
-.deck-mini-cell { border-radius: 1px; background: var(--surface2); aspect-ratio: 1; }
-.deck-mini-cell.present { background: var(--success-text); }
-.deck-mini-cell.used    { background: var(--warn); }
-.deck-mini-cell.empty   { background: var(--border); }
-.deck-mini-cell.masked  { background: transparent; }
+.deck-tile-sub { font-size: var(--text-sm); color: var(--muted); white-space: nowrap; }
 
 /* Spatial map, when the rig sets no deck_grid: a 40x40 cm square with the
-   machine origin at its top-right corner (deck.js's toPercent). Tiles are
-   placed in percent, so the square's pixel size never enters the math. */
-.deck-main { display: flex; flex-direction: column; gap: 10px; }
+   machine origin at its top-right corner (deck.js's toPercent). A tile's
+   top-left corner is the location's origin (well A1; a plate extends toward
+   X0, rightward, and down), clamped so a tile near an edge stays inside. */
 .deck-square {
   position: relative;
-  width: 100%;
-  max-width: 380px;
+  height: 100%;
+  max-width: 100%;
   aspect-ratio: 1;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  flex-shrink: 0;
+  border-radius: var(--radius-lg);
 }
-.deck-origin-label { position: absolute; top: 6px; right: 10px; font-size: var(--text-sm); color: var(--muted); }
-
-/* Decorative background schematic, not derived from config (issue #87). */
-.deck-schematic {
-  position: absolute;
-  inset: 16%;
-  display: grid;
-  grid-template-columns: 0.6fr 1fr 1fr 0.6fr;
-  gap: 6px;
-  pointer-events: none;
-}
-.deck-flank { display: grid; grid-template-rows: repeat(4, 1fr); gap: 6px; }
-.deck-bays { grid-column: 2 / 4; display: grid; grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(4, 1fr); gap: 6px; }
-.deck-flank-slot, .deck-bay { border: 1px solid var(--border); border-radius: 4px; background: var(--surface2); }
-
+.deck-origin-label { position: absolute; top: 4px; right: 8px; font-size: var(--text-sm); color: var(--muted); }
 .deck-tiles { position: absolute; inset: 0; }
-.deck-tile { position: absolute; transform: translate(-50%, -50%); cursor: pointer; }
-.deck-tile-dot { width: 18px; height: 18px; border-radius: 50%; background: var(--accent-strong); border: 2px solid var(--surface); }
-.deck-tile-dot.selected { background: var(--warn); }
-.deck-tile-tipbox { padding: 3px; border-radius: 4px; background: var(--surface); border: 2px solid var(--accent); }
-.deck-tile-tipbox.selected { border-color: var(--warn-text); }
+.deck-tile {
+  --w: 88px;
+  position: absolute;
+  width: var(--w);
+  left: clamp(0px, var(--left), calc(100% - var(--w)));
+  top: clamp(0px, var(--top), calc(100% - var(--tap)));
+}
 
-.deck-info { width: 100%; }
+.deck-info { gap: 6px; overflow-y: auto; min-height: 0; align-self: start; max-height: 100%; }
 .deck-info-placeholder { color: var(--muted); font-size: var(--text-sm); }
-.deck-info-name { font-weight: 700; font-family: var(--mono); }
+.deck-info-name { font-weight: 700; font-family: var(--mono); overflow-wrap: anywhere; }
 .deck-info-row { display: flex; justify-content: space-between; gap: 12px; font-size: var(--text-sm); color: var(--muted); }
 .deck-info-row span:last-child { color: var(--text); font-family: var(--mono); overflow-wrap: anywhere; }
+
+/* Read-only tip grid, in the Tips page's terms (#290): available a filled
+   dot, used a "u" on amber, empty an outline. Never red. */
+.deck-mini-grid { display: grid; gap: 2px; }
+.deck-mini-cell {
+  aspect-ratio: 1;
+  min-width: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.deck-mini-cell.present { background: var(--success-text); border-color: var(--success-text); }
+.deck-mini-cell.used    { background: var(--warn); border-color: var(--warn-text); color: var(--on-fill); }
+.deck-mini-cell.empty   { background: transparent; }
+.deck-mini-cell.masked  { visibility: hidden; }
 
 /* ── Settings page ──────────────────────────────────────────────────────── */
 #settingsContent, .settings-columns, .settings-liquids { display: flex; flex-direction: column; gap: var(--gap); }

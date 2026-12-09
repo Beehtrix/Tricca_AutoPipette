@@ -211,9 +211,6 @@ html.desktop-mode .tipbox-grid { gap: 4px; }
 
 /* ── Deck page ── */
 html.desktop-mode #page-deck.active { padding: 20px; }
-html.desktop-mode .deck-main { flex-direction: row; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
-html.desktop-mode .deck-square { width: min(560px, 100%); max-width: none; }
-html.desktop-mode .deck-info { width: 240px; flex-shrink: 0; }
 
 /* ── Settings page ── */
 html.desktop-mode #page-settings.active {

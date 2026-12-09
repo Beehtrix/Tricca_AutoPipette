@@ -2,7 +2,9 @@
 // verifying the physical setup (plate/tipbox/waste-container positions, tip
 // occupancy) against config before a run. A rig whose system file sets
 // `deck_grid` gets a grid of its physical slots, each listing the locations
-// in it (Scott's 5" redesign); any other rig gets the spatial map.
+// in it (Scott's 5" redesign); any other rig gets the spatial map. Every
+// location is a labelled button; tapping one opens its details in the panel
+// on the right, where a tipbox also shows its tips and "Edit tips" (#286).
 //
 // Two data sources, both already exposed elsewhere -- no new deck logic
 // lives in daemon/service.py, matching the Client parity rule:
@@ -43,21 +45,23 @@
       loadTipsByName(),
     ]);
 
+    const placed = locationsResult.locations.filter(loc => loc.x != null && loc.y != null);
+    // A load failure and an empty deck (the daemon reports that as ok=false,
+    // "No locations defined.") both get a plain message and no map.
+    const empty = document.getElementById('deckEmpty');
+    const message = !locationsResult.ok ? locationsResult.message
+      : placed.length ? '' : 'No locations defined.';
+    empty.textContent = message;
+    empty.hidden = !message;
+    document.getElementById('deckMain').hidden = !!message;
+    if (message) return;
+
     const grid = locationsResult.grid;
     document.getElementById('deckGrid').hidden = !grid;
     document.getElementById('deckSquare').hidden = !!grid;
     const container = document.getElementById(grid ? 'deckGrid' : 'deckTiles');
-    if (!locationsResult.ok) {
-      // Covers both a real load failure and a genuinely empty deck (the
-      // daemon reports the latter as ok=false too, e.g. "No locations
-      // defined.") -- either way an operator needs a reason, not a blank
-      // square indistinguishable from "the page is just broken".
-      container.innerHTML = '<div class="tips-empty"></div>';
-      container.firstChild.textContent = locationsResult.message;
-      return;
-    }
-    container.innerHTML = '';
-    const placed = locationsResult.locations.filter(loc => loc.x != null && loc.y != null);
+    container.replaceChildren();
+    showPlaceholder();
     if (grid) renderGrid(container, grid, placed, tipsByName);
     else placed.forEach(loc => container.appendChild(renderTile(loc, tipsByName[loc.name])));
   }
@@ -137,75 +141,87 @@
       return slot;
     }
     locs.forEach(loc => {
-      const content = document.createElement('div');
-      content.className = 'deck-slot-content';
-      content.classList.toggle('is-tipbox', loc.type === 'TipBox');
-      content.dataset.name = loc.name;
-      if (loc.type === 'TipBox' && tipsByName[loc.name]) {
-        content.appendChild(renderMiniGrid(tipsByName[loc.name]));
-      }
-      const name = document.createElement('div');
-      name.className = 'deck-slot-name';
-      name.textContent = loc.name;
-      content.appendChild(name);
-      content.addEventListener('click', () => selectTile(loc));
-      slot.appendChild(content);
+      slot.appendChild(locationButton('deck-slot-content', loc, tipsByName[loc.name]));
     });
     return slot;
   }
 
   // ── tile rendering ───────────────────────────────────────────────────────
-  function renderTile(loc, tipbox) {
-    const isTipbox = loc.type === 'TipBox';
-    const { leftPct, topPct } = toPercent(loc.x, loc.y);
-
-    const tile = document.createElement('div');
-    tile.className = `deck-tile ${isTipbox ? 'deck-tile-tipbox' : 'deck-tile-dot'}`;
-    tile.style.left = `${leftPct}%`;
-    tile.style.top = `${topPct}%`;
-    tile.dataset.name = loc.name;
-    tile.title = loc.name;
-
-    if (isTipbox && tipbox) {
-      tile.appendChild(renderMiniGrid(tipbox));
+  // A labelled button (#286): the name, and for a tipbox its tips left.
+  function locationButton(className, loc, tipbox) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = className;
+    button.classList.toggle('is-tipbox', loc.type === 'TipBox');
+    button.dataset.name = loc.name;
+    button.setAttribute('aria-pressed', 'false');
+    const name = document.createElement('span');
+    name.className = 'deck-tile-name';
+    name.textContent = loc.name;
+    button.appendChild(name);
+    if (loc.type === 'TipBox' && tipbox) {
+      const sub = document.createElement('span');
+      sub.className = 'deck-tile-sub';
+      sub.textContent = tipsLeft(tipbox);
+      button.appendChild(sub);
     }
+    button.addEventListener('click', () => selectTile(loc, tipbox));
+    return button;
+  }
 
-    tile.addEventListener('click', () => selectTile(loc));
+  const tipsLeft = box => (box.enabled === false
+    ? 'disabled' : `${box.remaining} of ${box.capacity} tips`);
+
+  // Placed at its origin in percent; style.css clamps the tile inside the
+  // square, so one near an edge stays whole. ponytail: tiles closer than a
+  // tile's width overlap; a rig with a crowded deck should set deck_grid.
+  function renderTile(loc, tipbox) {
+    const { leftPct, topPct } = toPercent(loc.x, loc.y);
+    const tile = locationButton('deck-tile', loc, tipbox);
+    tile.style.setProperty('--left', `${leftPct}%`);
+    tile.style.setProperty('--top', `${topPct}%`);
     return tile;
   }
 
-  // Non-interactive mini occupancy grid -- same present/eligible payload
-  // tips.js's renderBox reads, rendered smaller and with no click handlers
-  // (the Tips page, not this one, owns editing). Color convention matches
-  // tips.js's `.tip-cell.present`/`.used` (green = present, amber = used).
+  // Read-only tip grid for the details panel, in the Tips page's terms
+  // (#290): available a filled dot, used a "u" (amber), empty an outline.
   function renderMiniGrid(box) {
     const grid = document.createElement('div');
     grid.className = 'deck-mini-grid';
-    grid.style.gridTemplateColumns = `repeat(${box.num_col}, 1fr)`;
-    grid.style.gridTemplateRows = `repeat(${box.num_row}, 1fr)`;
-
+    grid.style.gridTemplateColumns = `repeat(${box.num_col}, minmax(12px, 28px))`;
+    const counts = { present: 0, used: 0, empty: 0 };
     const eligible = new Set(box.eligible || []);
-    for (let row = 0; row < box.num_row; row++) {
-      for (let col = 0; col < box.num_col; col++) {
-        const index = row * box.num_col + col;
-        const cell = document.createElement('div');
-        cell.className = 'deck-mini-cell';
-        if (!eligible.has(index)) {
-          cell.classList.add('masked');
-        } else {
-          const used = box.slots && box.slots[index] === 'used';
-          cell.classList.add(box.present[index] ? 'present' : used ? 'used' : 'empty');
-        }
-        grid.appendChild(cell);
+    for (let index = 0; index < box.num_row * box.num_col; index++) {
+      const cell = document.createElement('span');
+      cell.className = 'deck-mini-cell';
+      if (!eligible.has(index)) {
+        cell.classList.add('masked');
+      } else {
+        const used = box.slots && box.slots[index] === 'used';
+        const state = box.present[index] ? 'present' : used ? 'used' : 'empty';
+        cell.classList.add(state);
+        if (used) cell.textContent = 'u';
+        counts[state] += 1;
       }
+      grid.appendChild(cell);
     }
+    grid.setAttribute('role', 'img');
+    grid.setAttribute('aria-label',
+      `${counts.present} available, ${counts.used} used, ${counts.empty} empty`);
     return grid;
   }
 
-  // ── tap interaction: info panel + tipbox -> Tips tab shortcut ───────────
-  function selectTile(loc) {
+  function showPlaceholder() {
+    const info = document.getElementById('deckInfo');
+    info.innerHTML = '<div class="deck-info-placeholder">Tap a location to see its details.</div>';
+  }
+
+  // ── tap interaction: details in the side panel ───────────────────────────
+  function selectTile(loc, tipbox) {
     document.querySelectorAll('.deck-tile, .deck-slot-content').forEach(t => {
-      t.classList.toggle('selected', t.dataset.name === loc.name);
+      const on = t.dataset.name === loc.name;
+      t.classList.toggle('selected', on);
+      t.setAttribute('aria-pressed', String(on));
     });
 
     // textContent throughout: names and details come from config files.
@@ -233,7 +249,14 @@
     if (loc.details) info.appendChild(line('deck-info-details', loc.details));
 
     if (loc.type === 'TipBox') {
-      App.switchTo('tips');
+      // Edit tips sits under the name, so it is on screen without scrolling.
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'btn btn-secondary';
+      edit.textContent = 'Edit tips';
+      edit.addEventListener('click', () => App.switchTo('tips'));
+      info.firstChild.after(edit);
+      if (tipbox) info.append(row('Tips', tipsLeft(tipbox)), renderMiniGrid(tipbox));
     }
   }
 

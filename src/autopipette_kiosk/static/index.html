@@ -311,36 +311,16 @@ STOP<span class="stop-sub">unavailable</span>
       </div>
     </div>
 
-    <!-- Deck page (issue #87) -->
+    <!-- Deck page (issues #87, #286): the map on the left, details on the right. -->
     <div class="page" id="page-deck">
-      <div class="hint" id="deckHint">
-        Read-only map of the configured deck, for checking the physical setup against
-        config before a run. Tap a location for its details; tapping a tipbox opens the
-        Tips tab.
-      </div>
-      <div id="deckGrid" hidden></div>
-      <div class="deck-main">
-        <div class="deck-square" id="deckSquare">
-          <!-- Decorative-only background: 2x4 large bays flanked by small-slot
-               columns, not derived from config data (see deck.js). -->
-          <div class="deck-schematic">
-            <div class="deck-flank">
-              <div class="deck-flank-slot"></div><div class="deck-flank-slot"></div>
-              <div class="deck-flank-slot"></div><div class="deck-flank-slot"></div>
-            </div>
-            <div class="deck-bays">
-              <div class="deck-bay"></div><div class="deck-bay"></div>
-              <div class="deck-bay"></div><div class="deck-bay"></div>
-              <div class="deck-bay"></div><div class="deck-bay"></div>
-              <div class="deck-bay"></div><div class="deck-bay"></div>
-            </div>
-            <div class="deck-flank">
-              <div class="deck-flank-slot"></div><div class="deck-flank-slot"></div>
-              <div class="deck-flank-slot"></div><div class="deck-flank-slot"></div>
-            </div>
+      <div class="hint" id="deckEmpty" hidden></div>
+      <div class="deck-main" id="deckMain">
+        <div class="deck-map">
+          <div id="deckGrid" hidden></div>
+          <div class="deck-square" id="deckSquare">
+            <div class="deck-origin-label">origin (0,0)</div>
+            <div class="deck-tiles" id="deckTiles"></div>
           </div>
-          <div class="deck-origin-label">origin (0,0)</div>
-          <div class="deck-tiles" id="deckTiles"></div>
         </div>
         <div class="card deck-info" id="deckInfo">
           <div class="deck-info-placeholder">Tap a location to see its details.</div>

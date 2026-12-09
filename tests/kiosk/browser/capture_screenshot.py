@@ -368,6 +368,7 @@ STATES: dict[str, State] = {
     "locked_commands": State("commands", daemon=_run()),
     # Other interactions.
     "deck_selected": State("deck", after=_click('.deck-tile[data-name="reservoir"]')),
+    "deck_tipbox": State("deck", after=_click('.deck-tile[data-name="tipbox_a"]')),
     "pipette_switcher": State(after=_click("#pipettePill")),
     "command_results": State("commands", after=_commands),
     "calibrate_dispense": State("calibrate", before=_cal_session("dispense")),
@@ -406,6 +407,7 @@ def _populate(plane: LiveControlPlane) -> None:
             ),
         )
     locations.tipbox_manager.set_consumed("tipbox_a", set(range(30)))
+    locations.tipbox_manager.return_tip("tipbox_a", 30)
 
     state = plane.service.moonraker_state
     assert isinstance(state, FakeMoonrakerState)
