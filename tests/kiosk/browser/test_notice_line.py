@@ -52,6 +52,7 @@ def test_a_refused_home_stays_in_red_until_tapped(
     notice = page.locator("#noticeLine")
 
     page.click("#homeBtn")
+    page.locator("header").get_by_role("button", name="Yes, home").click()
 
     expect(notice).to_have_text("Not connected to Moonraker")
     expect(notice).to_have_class(ERROR)
@@ -70,6 +71,7 @@ def test_a_home_that_starts_shows_the_message_then_clears(
     notice = page.locator("#noticeLine")
 
     page.click("#homeBtn")
+    page.locator("header").get_by_role("button", name="Yes, home").click()
 
     expect(notice).to_have_text("init started")
     expect(notice).not_to_have_class(ERROR)

@@ -16,6 +16,7 @@ import pytest
 pytest.importorskip("playwright")
 
 from playwright.sync_api import Locator, Page, expect
+from support.kiosk_nav import open_page
 from support.live_control_plane import LiveControlPlane
 from support.live_kiosk_server import LiveKioskServer
 
@@ -52,7 +53,7 @@ def _settings(server: LiveKioskServer) -> Any:
 
 def _open_settings(page: Page, server: LiveKioskServer) -> None:
     page.goto(server.url)
-    page.click('.tab-btn[data-page="settings"]')
+    open_page(page, "settings")
     expect(page.locator("#settingsGantry")).to_be_visible()
 
 

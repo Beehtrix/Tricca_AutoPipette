@@ -40,6 +40,7 @@ pytest.importorskip("playwright")
 from fakes.fake_moonraker_state import FakeMoonrakerState
 from fakes.fake_websocket_client import FakeWebSocketClient
 from playwright.sync_api import Browser, Page, Route, ViewportSize
+from support.kiosk_nav import open_page
 from support.live_control_plane import LiveControlPlane
 from support.live_kiosk_server import LiveKioskServer
 
@@ -228,6 +229,12 @@ def _connection_lost_banner(rig: Rig) -> None:
     rig.page.locator("#connLostBanner.active").wait_for()  # shows after 2 s
 
 
+def _home(rig: Rig) -> None:
+    """Tap Home, then confirm it."""
+    rig.page.click("#homeBtn")
+    rig.page.locator("header").get_by_role("button", name="Yes, home").click()
+
+
 def _home_refused(rig: Rig) -> None:
     rig.page.route(
         "**/home",
@@ -312,6 +319,7 @@ STATES: dict[str, State] = {
     "tips": State("tips"),
     "move": State("move"),
     "deck": State("deck"),
+    "more": State("more"),
     "settings": State("settings"),
     "calibrate": State("calibrate"),
     "commands": State("commands"),
@@ -356,7 +364,8 @@ STATES: dict[str, State] = {
     "stop_sent": State(after=_click("#stopBtn")),
     "stop_unavailable": State(after=_lost_tapd),
     "failed_home": State(daemon=_failed_home),
-    "home_refused": State(before=_home_refused, after=_click("#homeBtn")),
+    "home_confirm": State(after=_click("#homeBtn")),
+    "home_refused": State(before=_home_refused, after=_home),
     "reconnecting": State(before=_no_connection, after=_connection_lost_banner),
     "not_homed": State("move", before=_not_homed),
     "jog_refused": State("move", before=_not_homed, after=_click(".dpad-zminus")),
@@ -495,7 +504,7 @@ def _open(rig: Rig, server: LiveKioskServer, state: State) -> None:
     rig.page.goto(server.url)
     rig.page.wait_for_timeout(300)
     if state.tab != "run":
-        rig.page.click(f'.tab-btn[data-page="{state.tab}"]')
+        open_page(rig.page, state.tab)
     if not state.bare:
         _push_toolhead(rig)
     rig.page.wait_for_timeout(300)

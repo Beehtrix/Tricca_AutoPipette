@@ -345,7 +345,7 @@ html.disconnected .stop-sub { display: block; }
   border-bottom: 3px solid transparent;
   background: transparent;
   color: var(--muted);
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -354,9 +354,25 @@ html.disconnected .stop-sub { display: block; }
 }
 .tab-btn.active { color: var(--text); border-bottom-color: var(--accent); }
 
+/* More (#284): the expert pages, one full-width row each. */
+.more-list { display: flex; flex-direction: column; gap: 12px; }
+.more-item {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: var(--tap-primary);
+  padding: 8px 16px;
+  text-align: left;
+}
+.more-item-title { font-size: var(--text-lg); font-weight: 700; }
+.more-item-desc { font-size: var(--text-sm); font-weight: 400; color: var(--muted); }
+
 /* In-page two-step confirm (App.confirmTap, #271) */
 .confirm-group { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .confirm-question { font-size: var(--text-md); font-weight: 700; white-space: nowrap; }
+/* Home's confirm needs the header's room: the status pill steps aside. */
+header:has(.confirm-group) .status-pill { display: none; }
+header .confirm-group { padding-right: 8px; }
 
 /* Pipette switcher, opened by the header pill. Fixed, so it isn't a cell
    of the .shell grid. */
