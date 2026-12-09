@@ -325,6 +325,7 @@ html.disconnected .stop-sub { display: block; }
 }
 .notice-line:empty { padding: 0; border-bottom: none; }
 .notice-line.error { color: var(--error); }
+.notice-action { margin-left: 8px; }
 
 .tab-bar {
   display: flex;
@@ -860,15 +861,36 @@ html.disconnected #statusPill { opacity: 0.5; filter: grayscale(1); }
 .deck-mini-cell.masked  { visibility: hidden; }
 
 /* ── Settings page ──────────────────────────────────────────────────────── */
-#settingsContent, .settings-columns, .settings-liquids { display: flex; flex-direction: column; gap: var(--gap); }
+#settingsContent, .settings-liquids, .settings-section-body { display: flex; flex-direction: column; gap: var(--gap); }
+/* One collapsible card per area (#287); the summary is the tap target. */
+.settings-section { display: block; padding: 0 14px; }
+.settings-summary {
+  min-height: var(--tap); display: flex; align-items: center; gap: 8px;
+  font-weight: 700; cursor: pointer; list-style: none;
+}
+.settings-summary::-webkit-details-marker { display: none; }
+.settings-summary > .icon { transition: transform 0.15s; }
+details[open] > .settings-summary > .icon { transform: rotate(90deg); }
+.settings-section > .settings-section-body { padding-bottom: 14px; }
+.settings-machine > .settings-summary { color: var(--accent-strong); }
+.settings-machine > .settings-section-body { gap: 8px; }
 .settings-picker { display: flex; gap: 8px; align-items: center; }
 .settings-picker .input { flex: 1; min-width: 0; }
 .settings-field { display: flex; flex-direction: column; gap: 4px; }
-.settings-field label { font-family: var(--mono); }
-.settings-value { font-family: var(--mono); }
+.settings-label { display: flex; flex-direction: column; }
+.settings-label > span:first-child { font-size: var(--text-md); color: var(--text); }
+.settings-key { font-family: var(--mono); font-weight: 400; font-size: var(--text-sm); color: var(--muted); overflow-wrap: anywhere; }
+.settings-readonly { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--gap); }
+.settings-value { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .settings-field-line { display: flex; align-items: center; gap: 8px; }
 .settings-field-line .input { flex: 1; min-width: 0; }
-.settings-liquid { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+/* Two fields a row, to halve the scroll (#287). */
+.settings-liquid {
+  border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 12px 14px;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px var(--gap);
+}
+.settings-liquid > .settings-liquid-head, .settings-liquid > .move-feedback { grid-column: 1 / -1; }
+.settings-liquid > .move-feedback:empty { display: none; }
 .settings-liquid-head { display: flex; align-items: center; gap: 10px; }
 .settings-liquid-head .btn { margin-left: auto; }
 .settings-active { font-size: var(--text-sm); color: var(--success-text); font-weight: 700; }
