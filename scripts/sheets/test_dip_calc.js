@@ -99,3 +99,50 @@ console.log('ok');
   assert.ok(rb2.errors.some(e => /trim/.test(e)), rb2.errors.join('|'));
   console.log('ok trim');
 }
+
+// ---- editable nozzle spacing (settings tab)
+{
+  const drw = [['drawer', 'stop_name', 'position_mm', 'is_pipetting_stop'],
+    ['plate1', 'col_a', 90, 'yes'], ['plate4', 'in', 100, 'yes']];
+  const slt = [['slot', 'x', 'y', 'z', 'drawer', 'stop', 'plate_file'],
+    ['l', 100, 20, 0, 'plate1', 'col_a', 'v4.json'], ['r', 250, 20, 0, 'plate4', 'in', 'v4.json']];
+  const rows = [['name', 'slot', 'p1000'], ['A', 'l', 'YES'], ['C', 'r', 'YES']];
+  const st = v => [['setting', 'value', 'notes'], ['nozzle_spacing_mm', v, 'x']];
+  const go = (settings, drawers) => m.buildLocations_('t', rows, drawers || drw, pt, slt, settings);
+
+  // the value on the settings tab replaces the built-in 36.7
+  let r = go(st(40));
+  assert.deepStrictEqual(r.errors, []);
+  let o = JSON.parse(r.json);
+  const by = Object.fromEntries(o.plates.map(x => [x.name, x]));
+  assert.strictEqual(by.A_p1000.x, 60);                         // left: 100 - 40
+  assert.strictEqual(o.drawers.plate1.stops.col_a_p1000, 130);  // 90 + 40
+  assert.strictEqual(by.C_p1000.x, 210);                        // right: also 250 - 40 (hole shifts the same way)
+  assert.strictEqual(o.drawers.plate4.stops.in_p1000, 60);      // 100 - 40
+  // typed as text still works; a blank value, a missing row or no tab keep 36.7
+  assert.strictEqual(JSON.parse(go(st('40')).json).plates[1].x, 60);
+  for (const s of [st(''), [['setting', 'value']], [], undefined, null]) {
+    assert.strictEqual(JSON.parse(go(s).json).plates[1].x, 63.3, JSON.stringify(s));
+  }
+  // measured large-pipette positions still win over the spacing
+  const meas = [['drawer', 'stop_name', 'position_mm', 'is_pipetting_stop', 'p1000_position_mm'],
+    ['plate1', 'col_a', 90, 'yes', 150], ['plate4', 'in', 100, 'yes', '']];
+  r = go(st(99), meas);
+  o = JSON.parse(r.json);
+  assert.strictEqual(o.drawers.plate1.stops.col_a_p1000, 150);
+  assert.strictEqual(o.plates[1].x, 40);                        // 100 - (150 - 90)
+  // bad values are errors that name the setting
+  for (const bad of ['abc', 0, -5]) {
+    const e = go(st(bad)).errors;
+    assert.ok(e.some(x => /nozzle_spacing_mm/.test(x) && /settings/.test(x)), `${bad}: ${e.join('|')}`);
+  }
+  // reading the tab directly
+  assert.strictEqual(m.parseSettingsValues_(st(38.5)).nozzleSpacing, 38.5);
+  assert.strictEqual(m.parseSettingsValues_(undefined).nozzleSpacing, 36.7);
+  assert.deepStrictEqual(m.parseSettingsValues_(undefined).errors, []);
+  assert.ok(m.parseSettingsValues_([['name', 'val'], ['nozzle_spacing_mm', 40]]).errors.length > 0); // wrong headers
+  const typo = m.parseSettingsValues_([['setting', 'value'], ['nozle_spacing_mm', 40]]);
+  assert.strictEqual(typo.nozzleSpacing, 36.7);
+  assert.ok(typo.warnings.some(w => /nozle_spacing_mm/.test(w)));
+  console.log('ok nozzle spacing');
+}

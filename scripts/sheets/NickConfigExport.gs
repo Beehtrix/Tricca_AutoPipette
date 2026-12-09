@@ -31,10 +31,13 @@
  * apart along the drawer axis and the gantry can't reach every spot with both,
  * so the large (P1000) pipette uses its own drawer stops. A stage row with
  * p1000 = YES also gets a twin entry named <name>_p1000, linked to the stop
- * <stop>_p1000. The twin's x is shifted by -P1000_NOZZLE_SHIFT_MM and the twin
+ * <stop>_p1000. The twin's x is shifted by the nozzle spacing (signed per
+ * drawer side) and the twin
  * stop sits along the drawer by the measured difference between the large and
  * small pipette's "in" positions (drawers tab, p1000_position_mm column), or by
- * the nozzle spacing when none is measured. The twin's x is the hole's gantry
+ * the nozzle spacing when none is measured. The nozzle spacing is the
+ * nozzle_spacing_mm row on the optional _settings tab (columns setting | value |
+ * notes); without that tab or row it is P1000_NOZZLE_SHIFT_MM (36.7). The twin's x is the hole's gantry
  * position at the large stop, and tapd's deck_offset adds the nozzle spacing
  * on top, so the stops don't have to differ by exactly the nozzle spacing.
  * An optional p1000_x_trim_mm per drawer (drawers tab) is added to every twin
@@ -49,6 +52,9 @@ const CONFIG = {
   DRAWER_SHEET: 'drawers',
   PLATE_SHEET: 'plate_types',
   SLOT_SHEET: 'rack_slots',
+  // Optional tab of global settings (setting | value | notes). The underscore
+  // keeps it out of the exported locations files.
+  SETTINGS_SHEET: '_settings',
   // What a stage row inherits from its slot when the row leaves it blank.
   SLOT_FIELDS: ['x', 'y', 'z', 'drawer', 'stop', 'plate_file', 'rim_z'],
   // Inherited fields where a different value in the row gets a warning
@@ -199,6 +205,14 @@ function checkActiveTab() {
     showReport_(sheet.getName(), result, null);
     return;
   }
+  if (sheet.getName() === CONFIG.SETTINGS_SHEET) {
+    const parsed = parseSettingsValues_(sheet.getDataRange().getValues());
+    showReport_(sheet.getName(), {
+      errors: parsed.errors, warnings: parsed.warnings, count: 1,
+      json: JSON.stringify({ nozzle_spacing_mm: parsed.nozzleSpacing }, null, 2),
+    }, null);
+    return;
+  }
   if (isSkipped_(sheet.getName())) {
     // On the drawers tab, check the drawer table itself.
     const parsed = parseDrawerValues_(sheet.getDataRange().getValues());
@@ -215,7 +229,7 @@ function checkActiveTab() {
 
 function buildFromSheet_(sheet) {
   return buildLocations_(sheet.getName(), sheet.getDataRange().getValues(), drawerValues_(),
-    plateTypeValues_(), slotValues_());
+    plateTypeValues_(), slotValues_(), settingsValues_());
 }
 
 function tabValues_(name) {
@@ -225,15 +239,20 @@ function tabValues_(name) {
 function drawerValues_() { return tabValues_(CONFIG.DRAWER_SHEET) || []; }
 function plateTypeValues_() { return tabValues_(CONFIG.PLATE_SHEET); }
 function slotValues_() { return tabValues_(CONFIG.SLOT_SHEET); }
+function settingsValues_() { return tabValues_(CONFIG.SETTINGS_SHEET); }
 
 /**
  * Turn one tab's values (and the drawers tab's values) into a locations file.
  * Pure: no Sheets or Drive calls, so it can be tested outside Apps Script.
  * Returns {json, count, errors, warnings}.
  */
-function buildLocations_(tabName, values, drawerValues, plateTypeValues, slotValues) {
+function buildLocations_(tabName, values, drawerValues, plateTypeValues, slotValues, settingsValues) {
   const errors = [];
   const warnings = [];
+  const settings = parseSettingsValues_(settingsValues);
+  settings.errors.forEach(e => errors.push(`${CONFIG.SETTINGS_SHEET} tab: ` + e));
+  settings.warnings.forEach(w => warnings.push(`${CONFIG.SETTINGS_SHEET} tab: ` + w));
+  const nozzleSpacing = settings.nozzleSpacing;
   const drawerTable = parseDrawerValues_(drawerValues);
   drawerTable.errors.forEach(e => errors.push('drawers tab: ' + e));
   // File names on the plate_types tab, to check plate_file against (if the tab exists).
@@ -379,7 +398,7 @@ function buildLocations_(tabName, values, drawerValues, plateTypeValues, slotVal
           } else if (measured.in !== undefined && d.stops.in !== undefined) {
             deltaP = measured.in - d.stops.in;
           } else {
-            deltaP = sign * CONFIG.P1000_NOZZLE_SHIFT_MM;
+            deltaP = sign * nozzleSpacing;
           }
           if (!(twinStop in d.stops)) {
             d.stops[twinStop] = measured[entry.stop] !== undefined
@@ -628,6 +647,39 @@ function checkSlots_(slotValues, drawerValues, plateTypeValues) {
  * Read the drawers tab into {drawerName: {stops: {stop: mm}, pipetting: [..]}}.
  * Blank rows are skipped. Returns {drawers, errors}.
  */
+/**
+ * Read the _settings tab (setting | value | notes). Missing tab, row or blank
+ * value keep the built-in defaults. Returns {nozzleSpacing, errors, warnings}.
+ */
+function parseSettingsValues_(values) {
+  const out = { nozzleSpacing: CONFIG.P1000_NOZZLE_SHIFT_MM, errors: [], warnings: [] };
+  if (!values || values.length === 0) return out;
+  const headers = values[0].map(h => String(h).trim().toLowerCase());
+  const sc = headers.indexOf('setting');
+  const vc = headers.indexOf('value');
+  if (sc === -1 || vc === -1) {
+    out.errors.push('row 1 needs the headers "setting" and "value".');
+    return out;
+  }
+  for (let r = 1; r < values.length; r++) {
+    const key = String(values[r][sc]).trim();
+    if (!key) continue;
+    if (key !== 'nozzle_spacing_mm') {
+      out.warnings.push(`row ${r + 1}: unknown setting "${key}" (ignored).`);
+      continue;
+    }
+    const raw = values[r][vc];
+    if (raw === '' || raw === null || raw === undefined) continue;
+    const n = typeof raw === 'number' ? raw : Number(String(raw).trim());
+    if (!isFinite(n) || n <= 0) {
+      out.errors.push(`row ${r + 1}: nozzle_spacing_mm must be a positive number (got "${raw}").`);
+    } else {
+      out.nozzleSpacing = n;
+    }
+  }
+  return out;
+}
+
 function parseDrawerValues_(values) {
   const drawers = {};
   const errors = [];
@@ -779,5 +831,5 @@ function esc_(s) {
 
 // Lets the pure functions be tested with Node; ignored by Apps Script.
 if (typeof module !== 'undefined') {
-  module.exports = { buildLocations_, buildPlateTypes_, parseDrawerValues_, parseSlots_, checkSlots_ };
+  module.exports = { buildLocations_, buildPlateTypes_, parseDrawerValues_, parseSlots_, checkSlots_, parseSettingsValues_ };
 }
