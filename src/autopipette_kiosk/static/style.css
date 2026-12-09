@@ -82,7 +82,7 @@ html.theme-dark {
   --accent-text:  #7fb3e0;
   --success-text: #9fd29d;
   --warn-text:    #f2b75c;
-  --error:        #ef5350;
+  --error:        #ff7070;
   --shadow:       0 4px 16px rgba(0, 0, 0, 0.5);
 }
 
@@ -103,7 +103,7 @@ html, body {
 }
 
 button, input, select, textarea { font: inherit; color: inherit; }
-code { font-family: var(--mono); font-size: 0.9em; }
+code { font-family: var(--mono); font-size: max(0.9em, var(--text-sm)); }
 
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
@@ -142,7 +142,14 @@ code { font-family: var(--mono); font-size: 0.9em; }
   transition: filter 0.12s, background 0.12s, transform 0.1s;
 }
 .btn:active:not(:disabled) { transform: scale(0.97); filter: brightness(0.92); }
-.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+/* Disabled and locked (#278): a dashed outline and muted text that stays
+   readable, never a fade. The lock's reason is in a banner. */
+.btn:disabled, .locked .btn, .locked .input, .input:disabled, .pill:disabled {
+  background: var(--surface2);
+  color: var(--muted);
+  border: 1px dashed var(--muted);
+  cursor: not-allowed;
+}
 
 .btn-lg { min-height: var(--tap-primary); font-size: var(--text-lg); padding: 0 24px; }
 
@@ -171,7 +178,6 @@ code { font-family: var(--mono); font-size: 0.9em; }
   font-size: var(--text-md);
 }
 .input:focus { outline: none; border: 2px solid var(--accent); }
-.input:disabled { opacity: 0.55; cursor: not-allowed; }
 /* While a field has focus the keyboard covers the bottom of the panel; the
    page gains that much space so its last field can scroll above it (#289). */
 html.keyboard-open .page.active { padding-bottom: calc(12px + var(--osk-height)); }
@@ -278,7 +284,12 @@ header {
 }
 
 .status-pill { color: var(--muted); max-width: 34vw; }
-#statusPillLabel { overflow: hidden; text-overflow: ellipsis; }
+/* A failed job's reason wraps to two lines rather than hiding in a
+   tooltip (#290). */
+#statusPillLabel {
+  white-space: normal; line-height: 1.15; overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
 .status-pill-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
 .status-pill.running .status-pill-dot { background: var(--warn); }
 .status-pill.done    .status-pill-dot { background: var(--success); }
@@ -288,7 +299,6 @@ header {
 .status-pill.error   { color: var(--error); }
 
 .pipette-pill { color: var(--text); font-family: var(--mono); max-width: 170px; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
-.pipette-pill:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* Home fills the header's height (9 mm). */
 .home-btn { align-self: stretch; border-radius: 0; border-width: 0 1px; }
@@ -430,7 +440,11 @@ main > .banner { margin: 8px 12px 0; }
 .banner-title { font-weight: 700; }
 .breakpoint-banner .banner-title { color: var(--warn-text); }
 .fault-banner .banner-title { color: var(--error); }
-.breakpoint-msg { font-size: var(--text-sm); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Two lines, then clipped: the Run page's status card has it in full. */
+.breakpoint-msg {
+  font-size: var(--text-sm); color: var(--muted); line-height: 1.25; overflow-wrap: anywhere;
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
 .fault-msg { white-space: pre-line; overflow-wrap: anywhere; }
 .breakpoint-actions { display: flex; align-items: center; gap: 112px; flex-shrink: 0; }
 
@@ -456,7 +470,7 @@ main > .banner { margin: 8px 12px 0; }
 }
 html.disconnected .last-known { display: block; }
 html.disconnected .shell > main .page,
-html.disconnected #statusPill { opacity: 0.5; filter: grayscale(1); }
+html.disconnected #statusPill { filter: grayscale(1); }
 
 /* ── Protocols page ─────────────────────────────────────────────────────── */
 #page-protocols.active { padding: 0; gap: 0; }
@@ -659,7 +673,6 @@ html.disconnected #statusPill { opacity: 0.5; filter: grayscale(1); }
 #movePlateCol .plate-jog { grid-area: jog; display: flex; gap: 6px; }
 #movePlateCol .plate-readout { grid-area: read; flex-direction: row; gap: 8px; }
 #movePlateCol .plates-out-btn { grid-area: out; }
-.move-panel.disabled { opacity: 0.5; pointer-events: none; }
 
 .step-selector { display: flex; gap: 6px; }
 .step-btn { flex: 1; }
@@ -904,7 +917,7 @@ html.disconnected #statusPill { opacity: 0.5; filter: grayscale(1); }
 .settings-summary > .icon { transition: transform 0.15s; }
 details[open] > .settings-summary > .icon { transform: rotate(90deg); }
 .settings-section > .settings-section-body { padding-bottom: 14px; }
-.settings-machine > .settings-summary { color: var(--accent-strong); }
+.settings-machine > .settings-summary { color: var(--accent-text); }
 .settings-machine > .settings-section-body { gap: 8px; }
 .settings-picker { display: flex; gap: 8px; align-items: center; }
 .settings-picker .input { flex: 1; min-width: 0; }

@@ -78,15 +78,14 @@
     const s = getComputedStyle(el);
     const px = parseFloat(s.fontSize);
     if (px < limits.text) small.push({ el: name(el), px: round(px) });
-    // A disabled control is exempt from WCAG contrast.
-    if (!el.closest(':disabled')) {
-      const bg = background(el);
-      const color = rgba(s.color);
-      const fg = over([color[0], color[1], color[2], color[3] * opacity(el)], bg);
-      const ratio = contrast(fg, bg);
-      const large = px >= 24 || (px >= 18.66 && Number(s.fontWeight) >= 700);
-      if (ratio < (large ? 3 : 4.5)) faint.push({ el: name(el), ratio: round(ratio) });
-    }
+    // Disabled and locked controls too, though WCAG exempts them: a page
+    // locked during a run must stay readable (#278).
+    const bg = background(el);
+    const color = rgba(s.color);
+    const fg = over([color[0], color[1], color[2], color[3] * opacity(el)], bg);
+    const ratio = contrast(fg, bg);
+    const large = px >= 24 || (px >= 18.66 && Number(s.fontWeight) >= 700);
+    if (ratio < (large ? 3 : 4.5)) faint.push({ el: name(el), ratio: round(ratio) });
     if (el.scrollWidth > el.clientWidth + 1 && s.overflowX !== 'visible' && el.clientWidth > 0) {
       clipped.push({ el: name(el), text: el.textContent.trim().slice(0, 40) });
     }

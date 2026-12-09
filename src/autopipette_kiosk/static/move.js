@@ -79,10 +79,12 @@
     });
   }
 
-  // ── run-active graying (mirrors tips.js's applyRunningState) ──────────
+  // ── run-active lock: inert (no tap, no keyboard), drawn like disabled
+  // controls rather than faded, so it stays readable (#278) ─────────────
   function applyRunningState() {
     document.querySelectorAll('.move-panel').forEach(panel => {
-      panel.classList.toggle('disabled', running);
+      panel.classList.toggle('locked', running);
+      panel.inert = running;
     });
   }
 
@@ -155,9 +157,8 @@
     return plates.find(p => p.name === selectedPlate);
   }
 
-  const OUT_TITLE = 'Plate out (toward 0, the load spot)';
-  const IN_TITLE = 'Plate in (into the machine)';
-
+  // Out is toward 0, the load spot; in is into the machine. Written on the
+  // button, not in a tooltip a touch panel never shows (#290).
   function renderPlateArrows() {
     const plate = selected();
     const opensLeft = !plate || plate.opens !== 'right';
@@ -165,8 +166,8 @@
     const right = document.querySelector('.plate-right');
     left.dataset.dir = opensLeft ? '-1' : '1';
     right.dataset.dir = opensLeft ? '1' : '-1';
-    left.title = opensLeft ? OUT_TITLE : IN_TITLE;
-    right.title = opensLeft ? IN_TITLE : OUT_TITLE;
+    left.querySelector('.plate-jog-label').textContent = opensLeft ? 'Out' : 'In';
+    right.querySelector('.plate-jog-label').textContent = opensLeft ? 'In' : 'Out';
     document.getElementById('plateDirHint').hidden = !plate || !!plate.opens;
   }
 
@@ -484,18 +485,24 @@
     pickedWell = isPlate ? 'A1' : null;
     grid.replaceChildren();
     if (!isPlate) return;
-    grid.style.gridTemplateColumns = `repeat(${loc.num_col}, 28px)`;
-    grid.style.gridTemplateRows = `repeat(${loc.num_row}, 28px)`;
+    // Same cells as the Tips page: up to the 52 px target, never wider
+    // than the card (#277).
+    grid.style.gridTemplateColumns = `repeat(${loc.num_col}, minmax(0, 52px))`;
     for (let row = 0; row < loc.num_row; row++) {
       for (let col = 0; col < loc.num_col; col++) {
-        const cell = document.createElement('div');
+        const cell = document.createElement('button');
+        const id = wellId(row, col);
         cell.className = 'tip-cell';
-        cell.title = wellId(row, col);
-        cell.classList.toggle('selected', cell.title === pickedWell);
+        cell.dataset.well = id;
+        cell.setAttribute('aria-label', id);
+        cell.setAttribute('aria-pressed', String(id === pickedWell));
+        cell.classList.toggle('selected', id === pickedWell);
         cell.addEventListener('click', () => {
-          pickedWell = cell.title;
-          grid.querySelectorAll('.tip-cell').forEach(c =>
-            c.classList.toggle('selected', c === cell));
+          pickedWell = id;
+          grid.querySelectorAll('.tip-cell').forEach(c => {
+            c.classList.toggle('selected', c === cell);
+            c.setAttribute('aria-pressed', String(c === cell));
+          });
           renderLocGo();
         });
         grid.appendChild(cell);

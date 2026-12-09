@@ -218,15 +218,15 @@ STOP<span class="stop-sub">unavailable</span>
           </div>
           <div class="dpad">
             <div class="dpad-xy">
-              <button class="btn btn-secondary dpad-btn dpad-yplus" data-axis="y" data-dir="-1" title="Back (Y-)"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></button>
-              <button class="btn btn-secondary dpad-btn dpad-xminus" data-axis="x" data-dir="1" title="Left (X+)"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg></button>
+              <button class="btn btn-secondary dpad-btn dpad-yplus" data-axis="y" data-dir="-1" aria-label="Back (Y-)"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></button>
+              <button class="btn btn-secondary dpad-btn dpad-xminus" data-axis="x" data-dir="1" aria-label="Left (X+)"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg></button>
               <div class="dpad-center" id="dpadStepLabel">1 mm</div>
-              <button class="btn btn-secondary dpad-btn dpad-xplus" data-axis="x" data-dir="-1" title="Right (X-)"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
-              <button class="btn btn-secondary dpad-btn dpad-yminus" data-axis="y" data-dir="1" title="Front (Y+)"><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
+              <button class="btn btn-secondary dpad-btn dpad-xplus" data-axis="x" data-dir="-1" aria-label="Right (X-)"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
+              <button class="btn btn-secondary dpad-btn dpad-yminus" data-axis="y" data-dir="1" aria-label="Front (Y+)"><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
             </div>
             <div class="dpad-z">
-              <button class="btn btn-secondary dpad-btn dpad-zplus" data-axis="z" data-dir="-1" title="Raise (Z-)">Z<svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></button>
-              <button class="btn btn-secondary dpad-btn dpad-zminus" data-axis="z" data-dir="1" title="Lower (Z+)">Z<svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
+              <button class="btn btn-secondary dpad-btn dpad-zplus" data-axis="z" data-dir="-1" aria-label="Raise (Z-)">Z<svg class="icon" aria-hidden="true"><use href="#i-up"/></svg></button>
+              <button class="btn btn-secondary dpad-btn dpad-zminus" data-axis="z" data-dir="1" aria-label="Lower (Z+)">Z<svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
             </div>
             <!-- Plate drawer jog (issue #215); hidden with no plates configured -->
             <div class="dpad-plate" id="movePlateCol" hidden>
@@ -234,8 +234,8 @@ STOP<span class="stop-sub">unavailable</span>
               <!-- Left/right as the drawer moves on the Deck map; move.js sets
                    each one's direction from the plate's `opens` (issue #308) -->
               <div class="plate-jog">
-                <button class="btn btn-secondary plate-jog-btn plate-left" data-dir="-1"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg></button>
-                <button class="btn btn-secondary plate-jog-btn plate-right" data-dir="1"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
+                <button class="btn btn-secondary plate-jog-btn plate-left" data-dir="-1"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg><span class="plate-jog-label">Out</span></button>
+                <button class="btn btn-secondary plate-jog-btn plate-right" data-dir="1"><span class="plate-jog-label">In</span><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
               </div>
               <div class="plate-dir-hint" id="plateDirHint" hidden>direction not set: arrows assume it opens left</div>
               <div class="plate-readout">
@@ -279,7 +279,7 @@ STOP<span class="stop-sub">unavailable</span>
 
         <div class="card move-panel" id="movePanelLoc">
           <div class="panel-header">Named location</div>
-          <select class="input move-loc-select" id="moveLocSelect">
+          <select class="input move-loc-select" id="moveLocSelect" aria-label="Location">
             <option value="">Select a location…</option>
           </select>
           <!-- A plate's wells, tap to pick (issue #292) -->
@@ -493,7 +493,7 @@ STOP<span class="stop-sub">unavailable</span>
         machine straight away. Only motion, tip and pipetting commands are allowed here.
       </div>
       <form class="command-entry" id="commandForm">
-        <input class="input" id="commandInput" type="text" maxlength="1024" autocomplete="off"
+        <input class="input" id="commandInput" aria-label="Command" type="text" maxlength="1024" autocomplete="off"
           autocapitalize="off" spellcheck="false" placeholder="vol_to_mm 10">
         <button type="submit" class="btn btn-primary" id="commandSendBtn" disabled>Send</button>
       </form>

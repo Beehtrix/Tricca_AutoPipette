@@ -110,7 +110,8 @@ def test_plate_arrows_point_the_way_the_drawer_moves(
     page.click(f'.plate-sel-btn[data-plate="{plate}"]')
     page.click('.step-btn[data-step="10"]')
 
-    expect(page.locator(button)).to_have_attribute("title", re.compile(word))
+    # The meaning is on the button, not in a tooltip (#290).
+    expect(page.locator(button)).to_have_text(re.compile(word, re.IGNORECASE))
     with page.expect_request("**/plate_move") as request:
         page.click(button)
 
