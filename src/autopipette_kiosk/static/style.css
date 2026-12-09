@@ -630,7 +630,19 @@ html.disconnected #statusPill { opacity: 0.5; filter: grayscale(1); }
 .move-views .btn { flex: 1; }
 .move-columns[data-view="jog"]  .move-panel:not(#movePanelJog),
 .move-columns[data-view="goto"] .move-panel:not(#movePanelAbs),
-.move-columns[data-view="loc"]  .move-panel:not(#movePanelLoc) { display: none; }
+.move-columns[data-view="loc"]  .move-panel:not(#movePanelLoc),
+.move-columns[data-view="outputs"] .move-panel:not(#movePanelOutputs) { display: none; }
+/* Outputs (issue #348): one row per output pin (toggle) or fan (slider). */
+.outputs-list { display: flex; flex-direction: column; gap: var(--gap); }
+.output-row { display: flex; align-items: center; gap: var(--gap); min-height: var(--tap-primary); }
+.output-name { min-width: 120px; font-weight: 700; }
+.output-toggle { min-width: 140px; }
+.output-toggle.btn-success { background: var(--success); color: var(--on-fill); }
+.output-value { min-width: 56px; text-align: right; font-variant-numeric: tabular-nums; }
+.output-range { flex: 1; height: var(--tap-primary); margin: 0; -webkit-appearance: none; appearance: none; background: transparent; }
+.output-range::-webkit-slider-runnable-track { height: 12px; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border); }
+.output-range::-webkit-slider-thumb { -webkit-appearance: none; width: 44px; height: 44px; margin-top: -17px; border-radius: 50%; background: var(--accent-strong); border: 3px solid var(--on-accent); box-shadow: var(--shadow); }
+#outputsEmpty[hidden] { display: none; }
 /* The switch names the view, and the step sizes stack beside the D-pad,
    so jog, Z, plates and the feedback line fit the 480 px screen. */
 .move-panel > .panel-header { display: none; }

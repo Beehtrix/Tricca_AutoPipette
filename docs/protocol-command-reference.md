@@ -570,12 +570,12 @@ Options:
 ```
 Usage: trigger [-h] channel state
 
-Switch an auxiliary trigger's output pin on or off. Channels are the keys of
-this machine's system config 'trigger_pins'.
+Set a Klipper output pin on or off, or a fan on, off or to a fraction 0 to 1.
+Names are those 'outputs' lists, or a system config 'trigger_pins' alias.
 
 Positional Arguments:
-  channel     Trigger channel: a key of the system config's trigger_pins
-  state       Desired state: on, off
+  channel     Output or fan name (see 'outputs'), or a trigger_pins alias
+  state       Desired state: on, off, or 0 to 1 for a fan
 
 Options:
   -h, --help  show this help message and exit

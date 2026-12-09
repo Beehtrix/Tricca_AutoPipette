@@ -119,7 +119,7 @@ class TestTrigger:
 def _discover_outputs(service: AutoPipetteService) -> FakeMoonrakerState:
     state = service.moonraker_state
     assert isinstance(state, FakeMoonrakerState)
-    state.axis_config = AxisConfig(
+    state.axis_config = AxisConfig(  # type: ignore[misc]
         outputs=(Output("nitrogen", "output_pin"), Output("fan", "fan_generic"))
     )
     return state

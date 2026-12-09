@@ -205,12 +205,15 @@ reload. Reload them, then Resume: tapd counts them as full again. Check
   deck has no `waste_container` configured, a transfer that tries to
   dispose its tip aborts mid-run with a tip still attached — see issue #15
   in the project backlog. Always configure a waste container.
-- **`trigger` channels are per-machine.** `trigger air on` works only if
-  the active system config's `trigger_pins` maps `air` to a Klipper
-  `[output_pin]` (see `config/README.md`); an unconfigured channel fails
-  the line and aborts the run. It waits for queued moves (`M400`) before
-  flipping the pin, and nothing turns a trigger off for you at the end of
-  a protocol — write the `off` line yourself.
+- **`trigger` names are per-machine.** `trigger nitrogen on` works only if
+  the machine's Klipper config has `[output_pin nitrogen]` (or
+  `[fan_generic nitrogen]`), or the system config's `trigger_pins` maps
+  `nitrogen` to one (see `config/README.md`); `tap`'s `outputs` lists
+  them. A fan also takes a fraction, `trigger fan 0.5`. An unknown name
+  fails the line and aborts the run. It waits for queued moves (`M400`)
+  before changing the output. A run that ends normally leaves outputs as
+  the protocol set them, so write the `off` line yourself; Cancel turns
+  every output and fan off.
 - **There's no blowout or touch-off support.** Neither exists in this
   codebase; don't write a protocol assuming either is available.
 - **A recognized command that fails aborts the rest of the file** — an

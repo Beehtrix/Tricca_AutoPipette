@@ -48,7 +48,7 @@ from tricca_autopipette.core.coordinate import Coordinate
 from tricca_autopipette.core.pipette_constants import DefaultPaths
 from tricca_autopipette.core.plates import PlateParams
 from tricca_autopipette.core.well import StrategyType, Well
-from tricca_autopipette.daemon.moonraker_state import AxisConfig, PlateAxis
+from tricca_autopipette.daemon.moonraker_state import AxisConfig, Output, PlateAxis
 from tricca_autopipette.daemon.service import RunStatus
 
 KIOSK: ViewportSize = {"width": 800, "height": 480}  # the 5" panel
@@ -370,6 +370,7 @@ STATES: dict[str, State] = {
     "not_homed": State("move", before=_not_homed),
     "jog_refused": State("move", before=_not_homed, after=_click(".dpad-zminus")),
     "no_plates": State("move", before=_no_plates),
+    "move_outputs": State("move", after=_click('.move-view-btn[data-view="outputs"]')),
     # Config locked by a run.
     "locked_tips": State("tips", daemon=_run()),
     "locked_settings": State("settings", daemon=_run()),
@@ -428,7 +429,9 @@ def _populate(plane: LiveControlPlane) -> None:
         ),
         z_safe=0.0,
         park_tol=0.1,
+        outputs=(Output("nitrogen", "output_pin"), Output("fan", "fan_generic")),
     )
+    state.output_values = {"nitrogen": 1.0, "fan": 0.4}
     state.homed_plates = set(names)
     state.positions = dict.fromkeys("UVWABC", 0.0) | {"Z": 0.0}
     state.set_homed(True)

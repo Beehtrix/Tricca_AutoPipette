@@ -205,6 +205,7 @@ STOP<span class="stop-sub">unavailable</span>
         <button class="btn btn-toggle move-view-btn active" data-view="jog">Jog</button>
         <button class="btn btn-toggle move-view-btn" data-view="goto">Go to</button>
         <button class="btn btn-toggle move-view-btn" data-view="loc">Location</button>
+        <button class="btn btn-toggle move-view-btn" data-view="outputs">Outputs</button>
       </div>
 
       <div class="move-columns" id="moveColumns" data-view="jog">
@@ -285,6 +286,14 @@ STOP<span class="stop-sub">unavailable</span>
           <div class="tipbox-grid move-loc-wells" id="moveLocWells" hidden></div>
           <button class="btn btn-primary btn-lg move-go-btn" id="moveLocGoBtn">Go</button>
           <div class="move-feedback" id="moveLocFeedback"></div>
+        </div>
+
+        <!-- Klipper's named output pins and fans (issue #348); move.js fills it from GET /outputs -->
+        <div class="card move-panel" id="movePanelOutputs">
+          <div class="panel-header">Outputs</div>
+          <div class="outputs-list" id="outputsList"></div>
+          <div class="hint" id="outputsEmpty" hidden>No outputs configured</div>
+          <div class="move-feedback" id="moveOutputsFeedback"></div>
         </div>
       </div>
     </div>

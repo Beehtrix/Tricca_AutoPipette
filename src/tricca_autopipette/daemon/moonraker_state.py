@@ -606,8 +606,12 @@ class MoonrakerStateTracker:
         self._live.clear()
         self._set_klippy_state("ready", "")
         # Handlers run on the client's event loop, which send_jsonrpc waits on.
-        # Reading axis_config afterwards re-discovers outputs and subscribes them.
-        self._spawn(lambda: (self._subscribe(), self.axis_config))
+        self._spawn(self._resubscribe_and_rediscover)
+
+    def _resubscribe_and_rediscover(self) -> None:
+        """Subscribe again, then re-read the config, which subscribes outputs."""
+        self._subscribe()
+        _ = self.axis_config
 
     @property
     def print_state(self) -> str:

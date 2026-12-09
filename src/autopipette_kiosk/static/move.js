@@ -4,7 +4,8 @@
 // a plate drawer jog column beside Z (issue #215: /plate_move with --rel,
 // /plates_out, /plates; hidden with no plates configured),
 // plus the live position/homed banner relayed over the shared /ws/status
-// stream app.js already owns (App.onStatus).
+// stream app.js already owns (App.onStatus), and an Outputs view of
+// Klipper's named output pins and fans (issue #348: /outputs, /trigger).
 //
 // All three sections act immediately on tap -- no confirmation dialogs
 // (jog/goto aren't destructive; a stray tap is correctable with another
@@ -18,6 +19,10 @@
   // From GET /plates: [{name, letter, homed, position, stop, ...}].
   let plates = [];
   let selectedPlate = null;
+  // From GET /outputs: [{name, kind, value}] (issue #348). Declared up here:
+  // App.onStatus below may call back before the Outputs code runs.
+  let outputs = [];
+  let dragging = null; // the fan whose slider is under a finger
   // Remembered across reloads; guarded, since storage can be unavailable.
   const PLATE_KEY = 'move.plate';
   function rememberedPlate() {
@@ -89,6 +94,7 @@
     renderNotHomedBanner(toolhead.homed_axes, !!data.homing_invalidated);
     renderLivePosition(toolhead.position);
     renderPlateLive(data.plate_axes);
+    renderOutputValues(data.outputs || {});
   });
 
   // ── shared POST-and-report helper (mirrors app.js's home()) ───────────
@@ -102,13 +108,15 @@
         body: JSON.stringify(body),
       });
       const data = await res.json();
-      if (!res.ok) {
+      // /trigger answers a refusal as ok=false, not an HTTP error.
+      const ok = res.ok && data.ok !== false;
+      if (!ok) {
         feedbackEl.classList.add('error');
-        feedbackEl.textContent = data.detail || 'Move failed';
+        feedbackEl.textContent = data.detail || data.message || 'Move failed';
       } else {
         feedbackEl.textContent = data.message || 'Done';
       }
-      return res.ok;
+      return ok;
     } catch (e) {
       feedbackEl.classList.add('error');
       feedbackEl.textContent = e.message;
@@ -517,6 +525,91 @@
     postMove('/move_loc', body, document.getElementById('moveLocFeedback'));
   });
 
+  // ── Outputs (issue #348): a toggle per output pin, a slider per fan,
+  // from GET /outputs; live state from /ws/status's `outputs`, so a change
+  // from tap, a protocol or Mainsail shows too. A slider sends once, on
+  // release (`change`), never while dragging. ──────────────────────────────
+
+  function renderOutputs() {
+    const list = document.getElementById('outputsList');
+    document.getElementById('outputsEmpty').hidden = outputs.length > 0;
+    list.replaceChildren(...outputs.map(o => {
+      const row = document.createElement('div');
+      row.className = 'output-row';
+      row.dataset.output = o.name;
+      const name = document.createElement('span');
+      name.className = 'output-name';
+      name.textContent = o.name;
+      row.appendChild(name);
+      if (o.kind === 'fan_generic') {
+        const range = document.createElement('input');
+        range.type = 'range';
+        range.min = '0';
+        range.max = '100';
+        range.step = '5';
+        range.className = 'output-range';
+        range.setAttribute('aria-label', o.name);
+        const value = document.createElement('span');
+        value.className = 'output-value';
+        range.addEventListener('input', () => {
+          dragging = o.name;
+          value.textContent = `${range.value}%`;
+        });
+        range.addEventListener('change', () => {
+          dragging = null;
+          setOutput(o.name, String(Number(range.value) / 100));
+        });
+        row.append(range, value);
+      } else {
+        const btn = document.createElement('button');
+        btn.className = 'btn btn-secondary btn-lg output-toggle';
+        btn.addEventListener('click', () =>
+          setOutput(o.name, btn.classList.contains('active') ? 'off' : 'on'));
+        row.appendChild(btn);
+      }
+      return row;
+    }));
+    renderOutputValues(Object.fromEntries(outputs.map(o => [o.name, o.value])));
+  }
+
+  // Values are 0/1 for a pin, 0-1 for a fan; null/missing = not known yet.
+  function renderOutputValues(values) {
+    outputs.forEach(o => {
+      if (!(o.name in values)) return;
+      o.value = values[o.name];
+      const row = document.querySelector(`.output-row[data-output="${CSS.escape(o.name)}"]`);
+      if (!row) return;
+      const known = typeof o.value === 'number';
+      if (o.kind === 'fan_generic') {
+        if (dragging === o.name) return;
+        const pct = known ? Math.round(o.value * 100) : 0;
+        row.querySelector('.output-range').value = String(pct);
+        row.querySelector('.output-value').textContent = known ? `${pct}%` : '--';
+      } else {
+        const btn = row.querySelector('.output-toggle');
+        btn.classList.toggle('active', known && o.value > 0);
+        btn.classList.toggle('btn-success', known && o.value > 0); // on reads green
+        btn.textContent = !known ? 'Unknown' : (o.value > 0 ? 'On' : 'Off');
+      }
+    });
+  }
+
+  async function setOutput(name, state) {
+    if (running) return;
+    await postMove('/trigger', { name, state }, document.getElementById('moveOutputsFeedback'));
+  }
+
+  async function loadOutputs() {
+    try {
+      const res = await fetch('/outputs');
+      const result = await res.json();
+      outputs = (res.ok && result.ok && result.data && result.data.outputs) || [];
+    } catch (e) {
+      outputs = [];
+    }
+    renderOutputs();
+  }
+
   // The tab always opens at the top, on Jog (issue #282).
   App.registerPage('move', {
     onShow: () => {
@@ -524,6 +617,7 @@
       document.getElementById('page-move').scrollTop = 0;
       loadLocations();
       loadPlates();
+      loadOutputs();
     },
   });
 })();
