@@ -245,12 +245,14 @@ html.desktop-mode #page-calibrate.active {
   gap: 20px;
 }
 
-html.desktop-mode .cal-panel { max-width: 720px; }
+html.desktop-mode .cal-panel,
+html.desktop-mode .cal-points { max-width: 720px; }
+html.desktop-mode .cal-panel { padding: 20px 24px; gap: 14px; }
 
 html.desktop-mode .cal-actions {
   flex-direction: row;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
 }
 
 html.desktop-mode .cal-actions .move-go-btn {
@@ -258,7 +260,7 @@ html.desktop-mode .cal-actions .move-go-btn {
   padding: 0 20px;
 }
 
-html.desktop-mode .cal-actions .settings-field-line {
+html.desktop-mode .cal-actions .settings-field {
   flex: 1;
   min-width: 240px;
 }

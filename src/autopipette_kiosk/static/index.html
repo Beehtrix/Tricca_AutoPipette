@@ -427,22 +427,17 @@ STOP<span class="stop-sub">unavailable</span>
       <div class="banner banner-info" id="calLockBanner">
         <svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg> <span id="calLockReason"></span>
       </div>
-      <div class="hint">
-        Gravimetric calibration of the active pipette, with water. Each point dispenses
-        into a vessel on your balance; tare it, dispense, then enter the mass it gained.
-        The curve is saved for this machine against the pipette's config file, not the
-        physical syringe: <strong>recalibrate after swapping a syringe.</strong>
-      </div>
-
-      <div class="card move-panel cal-panel" id="calSetup">
+      <div class="card cal-panel" id="calSetup">
         <div class="panel-header">Start a calibration</div>
-        <div class="settings-field">
-          <label for="calSourceSelect">Water source</label>
-          <select class="input" id="calSourceSelect"></select>
-        </div>
-        <div class="settings-field">
-          <label for="calDestSelect">Destination (vessel on the balance)</label>
-          <select class="input" id="calDestSelect"></select>
+        <div class="cal-pair">
+          <div class="settings-field">
+            <label for="calSourceSelect">Water source</label>
+            <select class="input" id="calSourceSelect"></select>
+          </div>
+          <div class="settings-field">
+            <label for="calDestSelect">Destination (vessel on the balance)</label>
+            <select class="input" id="calDestSelect"></select>
+          </div>
         </div>
         <div class="settings-field">
           <label for="calVolumesInput">Target volumes, µL (blank: 10/30/50/70/90% of capacity)</label>
@@ -451,26 +446,36 @@ STOP<span class="stop-sub">unavailable</span>
         <button class="btn btn-primary" id="calStartBtn">Start</button>
       </div>
 
-      <div class="card move-panel cal-panel" id="calSession" hidden>
+      <div class="card cal-panel" id="calSession" hidden>
         <div class="panel-header" id="calStepTitle"></div>
-        <div class="coord-live" id="calTarget"></div>
-        <table class="cal-points">
-          <thead><tr><th>#</th><th>Target µL</th><th>Travel mm</th><th>Mass g</th><th>Measured µL</th></tr></thead>
-          <tbody id="calPoints"></tbody>
-        </table>
-        <div class="cal-fit" id="calFit"></div>
+        <div class="hint" id="calTarget"></div>
         <div class="cal-actions">
           <button class="btn btn-primary" id="calDispenseBtn">Dispense</button>
-          <div class="settings-field-line" id="calRecordRow">
-            <input type="number" inputmode="decimal" step="any" min="0" class="input coord-input" id="calMassInput" placeholder="mass in grams">
-            <button class="btn btn-primary" id="calRecordBtn">Record</button>
+          <div class="settings-field" id="calRecordRow">
+            <label for="calMassInput">Mass gained, g</label>
+            <div class="settings-field-line">
+              <input type="number" inputmode="decimal" step="any" min="0" class="input coord-input" id="calMassInput" placeholder="e.g. 0.0502">
+              <button class="btn btn-primary" id="calRecordBtn">Record</button>
+            </div>
           </div>
           <button class="btn btn-primary" id="calPreviewBtn">Preview fit</button>
           <button class="btn btn-primary" id="calCommitBtn">Save calibration</button>
           <button class="btn btn-secondary" id="calAbortBtn">Abort</button>
         </div>
+        <div class="cal-fit" id="calFit"></div>
       </div>
       <div class="move-feedback" id="calFeedback"></div>
+      <details class="hint cal-help" id="calHelp">
+        <summary>How calibration works</summary>
+        Gravimetric calibration of the active pipette, with water. Each point dispenses
+        into a vessel on your balance; tare it, dispense, then enter the mass it gained.
+        The curve is saved for this machine against the pipette's config file, not the
+        physical syringe: <strong>recalibrate after swapping a syringe.</strong>
+      </details>
+      <table class="cal-points" id="calPointsTable" hidden>
+        <thead><tr><th>#</th><th>Target µL</th><th>Travel mm</th><th>Mass g</th><th>Measured µL</th></tr></thead>
+        <tbody id="calPoints"></tbody>
+      </table>
     </div>
 
     <!-- Commands page: one typed command, as in tap or a protocol file -->
