@@ -39,14 +39,17 @@ from tricca_autopipette.commands.tap_cmd_parsers import (
     ResetTipsArgs,
     SetTipsArgs,
     TipsArgs,
+    TriggerArgs,
 )
 from tricca_autopipette.daemon.control_requests import ControlRequests
 from tricca_autopipette.daemon.moonraker_state import (
     GCODE_MOVE_OBJECT,
     PLATE_STATE_OBJECT,
     live_axis_position,
+    live_output_values,
     live_plate_homed,
     merge_live_axes,
+    merge_live_outputs,
 )
 from tricca_autopipette.moonraker.websocket_client import (
     JsonRpcError,
@@ -230,6 +233,13 @@ class PlateMoveRequest(BaseModel):
     target: str
     speed: float | None = None
     rel: bool = False
+
+
+class TriggerRequest(BaseModel):
+    """Request body for `POST /trigger` (mirrors `TriggerArgs`, issue #348)."""
+
+    name: str
+    state: str
 
 
 class MoveResult(BaseModel):
@@ -799,6 +809,33 @@ async def plates() -> CommandResultResponse:
         `CommandResultResponse` with `data["plates"]`.
     """
     return await _dispatch_control_request(_control_requests.plates())
+
+
+@app.get("/outputs", response_model=CommandResultResponse)
+async def outputs() -> CommandResultResponse:
+    """List Klipper's named outputs and fans via `util.outputs` (issue #348).
+
+    Returns:
+        `CommandResultResponse` with `data["outputs"]`, empty with none.
+    """
+    return await _dispatch_control_request(_control_requests.outputs())
+
+
+@app.post("/trigger", response_model=CommandResultResponse)
+async def trigger(req: TriggerRequest) -> CommandResultResponse:
+    """Set one output or fan via `util.trigger` (the Outputs view, issue #348).
+
+    Routing only; the daemon refuses it during a run (409).
+
+    Args:
+        req: The output's name and `on`/`off`/a fraction 0 to 1.
+
+    Returns:
+        The forwarded `CommandResult`.
+    """
+    return await _dispatch_control_request(
+        _control_requests.trigger(TriggerArgs(channel=req.name, state=req.state))
+    )
 
 
 async def _run_control(request: dict[str, Any]) -> RunStatus:
@@ -1457,6 +1494,7 @@ def _on_raw_event_notification(params: Any) -> None:  # ruff:ignore[any-type]
         cast("dict[str, Any]", toolhead)
     )
     updated = merge_live_axes(_live_axes, status) or updated
+    updated = merge_live_outputs(_live_axes, status) or updated
     if updated and _main_loop is not None:
         asyncio.run_coroutine_threadsafe(_broadcast_status(), _main_loop)
 
@@ -1523,14 +1561,17 @@ def _status_payload() -> dict[str, Any]:
         `toolhead` (`{"position", "homed_axes"}`, either possibly still
         None if no live update has arrived yet -- see
         `_on_raw_event_notification`), `plate_axes`
-        (`_plate_axes_payload`), `config_locked`, `homing_invalidated`
+        (`_plate_axes_payload`), `outputs` (name to live value, issue
+        #348), `config_locked`, `homing_invalidated`
         and `tapd_connected` (whether the kiosk's own link to `tapd` is
         up, issue #273). While Klipper isn't ready, `homed_axes` is empty
         and `plate_axes` has nothing in it (issue #258).
     """
     plate_axes: dict[str, Any]
+    outputs: dict[str, float] = {}
     if _current_run.klippy_state == "ready":
         toolhead, plate_axes = dict(_current_toolhead), _plate_axes_payload()
+        outputs = live_output_values(_live_axes)
     else:
         # Klipper sends nothing while it isn't ready, and before it has said
         # anything nothing is known: fail closed (#258, #303).
@@ -1540,6 +1581,7 @@ def _status_payload() -> dict[str, Any]:
         **_current_run.model_dump(),
         "toolhead": toolhead,
         "plate_axes": plate_axes,
+        "outputs": outputs,
         "config_locked": _config_locked,
         "homing_invalidated": _homing_invalidated,
         "tapd_connected": _control_client is not None
