@@ -4,16 +4,61 @@
 // lives here: a field edit posts that target back to `/settings/set`, and
 // the daemon enforces the same bounds again server-side.
 //
-// Pipette and gantry values are shown read-only: they change by switching
-// the system profile here, or the pipette from the header pill (pipette.js).
-// `tap`'s `set_config` still edits them. Liquid fields save on change, no
-// confirm. The Liquids panel loads any liquid file (an already-loaded one
-// is re-read, for an edit made on disk) and unloads any loaded liquid but
-// the active one. While `config_locked` is set on the shared status stream, every
-// control is disabled with the reason shown.
+// One collapsible section per area (issue #287): System, Pipette, Gantry,
+// Liquids, and Display (static markup, layout.js); only Liquids starts
+// open, and a re-render keeps whichever the operator opened. Each field is
+// labelled by a plain name with its unit (`LABELS`), the config key in
+// small text below.
+//
+// Pipette and gantry values are shown read-only, behind "Show machine
+// values": they change by switching the system profile here, or the
+// pipette from the header pill (pipette.js). `tap`'s `set_config` still
+// edits them. Liquid fields save on change, no confirm; the notice line
+// offers "Saved: Undo" for 6 s, which writes the previous value back. The
+// Liquids panel loads any liquid file (an already-loaded one is re-read,
+// for an edit made on disk) and unloads any loaded liquid but the active
+// one. While `config_locked` is set on the shared status stream, every
+// control is disabled with the reason shown. The "Home required" banner
+// follows `homing_invalidated`, so it clears when a home completes.
 (() => {
   const LOCK_REASON = 'Locked while a protocol is running.';
   let locked = false;
+
+  // A field's plain name and unit, by its key's last segment. An unknown
+  // key shows as itself.
+  const LABELS = {
+    // gantry
+    speed_xy: 'XY speed (mm/min)', speed_z: 'Z speed (mm/min)', speed_max: 'Max speed (mm/min)',
+    jog_speed_xy: 'XY jog speed (mm/min)', jog_speed_z: 'Z jog speed (mm/min)',
+    plate_jog_speed: 'Plate jog speed (mm/min)',
+    accel_xy: 'XY acceleration (mm/s²)', accel_z: 'Z acceleration (mm/s²)',
+    accel_max: 'Max acceleration (mm/s²)', wait_dip_ms: 'Dip wait (ms)',
+    x_min: 'X min (mm)', y_min: 'Y min (mm)', z_min: 'Z min (mm)',
+    x_max: 'X max (mm)', y_max: 'Y max (mm)', z_max: 'Z max (mm)',
+    // pipette syringe and servo
+    max_volume_ul: 'Max volume (µL)', min_volume_ul: 'Min volume (µL)',
+    capacity_margin_ul: 'Capacity margin (µL)', max_travel_mm: 'Plunger travel (mm)',
+    min_pre_air_gap_ul: 'Min pre air gap (µL)', lead_mm: 'Screw lead (mm)',
+    speed_air_gap: 'Air gap speed (mm/s)', speed_home: 'Home speed (mm/s)',
+    speed_home_slow: 'Slow home speed (mm/s)', home_backoff_mm: 'Home backoff (mm)',
+    accel_home: 'Home acceleration (mm/s²)', accel_move: 'Move acceleration (mm/s²)',
+    prewet_raise_mm: 'Prewet raise (mm)',
+    angle_retract: 'Retract angle (°)', angle_eject: 'Eject angle (°)', wait_ms: 'Servo wait (ms)',
+    // pipette and liquids
+    speed_aspirate: 'Aspirate speed (mm/s)', speed_dispense: 'Dispense speed (mm/s)',
+    wait_aspirate_ms: 'Aspirate wait (ms)', wait_dispense_ms: 'Dispense wait (ms)',
+    viscosity_cP: 'Viscosity (cP)', density_g_ml: 'Density (g/mL)',
+    prewet_cycles: 'Prewet cycles', prewet_vol_ul: 'Prewet volume (µL)',
+    pre_air_gap_ul: 'Pre air gap (µL)', post_air_gap_ul: 'Post air gap (µL)',
+  };
+
+  function labelFor(key) {
+    return LABELS[key.split('.').pop()] || key;
+  }
+
+  // Which sections are open, by id; survives a re-render.
+  const openSections = { settingsLiquids: true };
+  let fieldIds = 0;
 
   async function post(url, body) {
     const res = await fetch(url, {
@@ -38,10 +83,6 @@
     el.classList.toggle('error', !!isError);
   }
 
-  function showHomeRequired() {
-    document.getElementById('settingsHomeBanner').classList.add('active');
-  }
-
   // ── data loading ─────────────────────────────────────────────────────
   async function loadSettings() {
     const root = document.getElementById('settingsContent');
@@ -62,33 +103,68 @@
   function render(data) {
     const root = document.getElementById('settingsContent');
     root.innerHTML = '';
-    const columns = document.createElement('div');
-    columns.className = 'settings-columns';
-    columns.appendChild(renderSystem(data));
-    columns.appendChild(renderValues(`Pipette · ${data.pipette.name}`, 'settingsPipette',
-      data.pipette.fields));
-    columns.appendChild(renderValues('Gantry', 'settingsGantry', data.gantry.fields));
-    root.appendChild(columns);
+    root.appendChild(renderSystem(data));
+    const pipette = section(`Pipette · ${data.pipette.name}`, 'settingsPipette');
+    pipette.body.appendChild(hint('Change the pipette with the pipette button in the header.'));
+    pipette.body.appendChild(renderValues('settingsPipetteValues', data.pipette.fields));
+    root.appendChild(pipette);
+    const gantry = section('Gantry', 'settingsGantry');
+    gantry.body.appendChild(hint('Changes with the system profile.'));
+    gantry.body.appendChild(renderValues('settingsGantryValues', data.gantry.fields));
+    root.appendChild(gantry);
     root.appendChild(renderLiquids(data.liquids));
     applyLock();
   }
 
-  function panel(title, id) {
-    const el = document.createElement('div');
-    el.className = 'card move-panel settings-panel';
+  // A collapsible <details>, open as the operator last left it.
+  function collapsible(className, title, id) {
+    const el = document.createElement('details');
+    el.className = className;
     el.id = id;
-    el.innerHTML = '<div class="panel-header"></div>';
-    el.firstChild.textContent = title;
+    el.open = !!openSections[id];
+    el.addEventListener('toggle', () => { openSections[id] = el.open; });
+    const summary = document.createElement('summary');
+    summary.className = 'settings-summary';
+    summary.append(App.icon('right'), title);
+    el.body = document.createElement('div');
+    el.body.className = 'settings-section-body';
+    el.append(summary, el.body);
     return el;
   }
 
+  function section(title, id) {
+    return collapsible('card settings-section', title, id);
+  }
+
+  function hint(text) {
+    const el = document.createElement('div');
+    el.className = 'hint';
+    el.textContent = text;
+    return el;
+  }
+
+  // The plain name, with the config key in small text below.
+  function fieldLabel(field, forId) {
+    const label = document.createElement(forId ? 'label' : 'div');
+    label.className = 'settings-label';
+    if (forId) label.htmlFor = forId;
+    const name = document.createElement('span');
+    name.textContent = labelFor(field.key);
+    const key = document.createElement('span');
+    key.className = 'settings-key';
+    key.textContent = field.key;
+    label.append(name, key);
+    return label;
+  }
+
   // A <select> of config files plus an action button, e.g. "Switch".
-  function picker(id, files, current, label, onPick) {
+  function picker(id, files, current, label, onPick, ariaLabel) {
     const row = document.createElement('div');
     row.className = 'settings-picker';
     const select = document.createElement('select');
     select.className = 'input';
     select.id = id;
+    select.setAttribute('aria-label', ariaLabel);
     files.forEach(name => {
       const opt = document.createElement('option');
       opt.value = name;
@@ -109,16 +185,14 @@
   }
 
   // An action re-renders on success, since the whole payload (values,
-  // targets, loaded liquids) can change. A profile switch also
-  // invalidates homing; a liquid load/unload doesn't.
-  async function runAction(url, body, msg, invalidatesHoming = true) {
+  // targets, loaded liquids) can change.
+  async function runAction(url, body, msg) {
     try {
       const result = await post(url, body);
       if (!result.ok) {
         showMsg(msg, resultMessage(result), true);
         return;
       }
-      if (invalidatesHoming) showHomeRequired();
       await loadSettings();
       PipettePill.refresh();
     } catch (e) {
@@ -127,34 +201,37 @@
   }
 
   function renderSystem(data) {
-    const el = panel('System profile', 'settingsSystem');
-    el.appendChild(picker('settingsSystemSelect', data.system_profiles, data.system_profile,
+    const el = section(`System · ${data.system_profile}`, 'settingsSystem');
+    el.body.appendChild(picker('settingsSystemSelect', data.system_profiles, data.system_profile,
       'Switch', (filename, msg) =>
-        runAction('/settings/switch_system', { filename }, msg)));
+        runAction('/settings/switch_system', { filename }, msg), 'System profile'));
+    el.body.appendChild(hint('Switching the profile requires a home.'));
     return el;
   }
 
-  function renderValues(title, id, fields) {
-    const el = panel(title, id);
+  // Read-only machine values, behind "Show machine values".
+  function renderValues(id, fields) {
+    const el = collapsible('settings-machine', 'Show machine values', id);
     fields.forEach(field => {
       const row = document.createElement('div');
-      row.className = 'settings-field';
+      row.className = 'settings-field settings-readonly';
       row.dataset.key = field.key;
-      const label = document.createElement('label');
-      label.textContent = field.key;
       const value = document.createElement('span');
       value.className = 'settings-value';
       value.textContent = field.value === null ? '—' : field.value;
-      row.append(label, value);
-      el.appendChild(row);
+      row.append(fieldLabel(field, null), value);
+      el.body.appendChild(row);
     });
     return el;
   }
 
   function renderLiquids(liquids) {
-    const el = panel('Liquids', 'settingsLiquids');
-    el.appendChild(picker('settingsLiquidSelect', liquids.files, null, 'Load',
-      (filename, msg) => runAction('/settings/load_liquid', { filename }, msg, false)));
+    const el = section('Liquids', 'settingsLiquids');
+    el.body.appendChild(picker('settingsLiquidSelect', liquids.files, null, 'Load',
+      (filename, msg) => runAction('/settings/load_liquid', { filename }, msg),
+      'Liquid file to load'));
+    el.body.appendChild(hint(
+      "A change saves at once. Leave a value empty to use the pipette's default."));
     const grid = document.createElement('div');
     grid.className = 'settings-liquids';
     liquids.loaded.forEach(liquid => {
@@ -176,13 +253,13 @@
       // The daemon refuses the active liquid anyway; don't offer it.
       if (liquid.active) unload.dataset.keepDisabled = '';
       unload.addEventListener('click', () =>
-        runAction('/settings/unload_liquid', { name: liquid.name }, msg, false));
+        runAction('/settings/unload_liquid', { name: liquid.name }, msg));
       head.appendChild(unload);
       card.append(head, msg);
       liquid.fields.forEach(f => card.appendChild(fieldRow(f)));
       grid.appendChild(card);
     });
-    el.appendChild(grid);
+    el.body.appendChild(grid);
     return el;
   }
 
@@ -192,9 +269,8 @@
     row.className = 'settings-field';
     row.dataset.key = field.key;
 
-    const label = document.createElement('label');
-    label.textContent = field.key;
     const input = document.createElement('input');
+    input.id = `settingsField${++fieldIds}`;
     input.type = 'number';
     input.inputMode = 'decimal';
     input.step = 'any';
@@ -213,12 +289,28 @@
       input.min = field.min;
       input.max = field.max;
     }
-    input.addEventListener('change', () => {
+    // The value in the file, for Undo; follows each save.
+    let saved = field.value;
+    input.addEventListener('change', async () => {
       const text = input.value.trim();
       // Empty means "no override": defer to the pipette's default.
-      write(field, text === '' ? null : Number(text), msg);
+      const value = text === '' ? null : Number(text);
+      const before = saved;
+      if (!await write(field, value, msg)) return;
+      saved = value;
+      App.notice(`Saved ${labelFor(field.key)}.`, {
+        action: {
+          label: 'Undo',
+          onClick: async () => {
+            if (!await write(field, before, msg)) return;
+            saved = before;
+            input.value = before === null ? '' : before;
+            App.notice(`Undone: ${labelFor(field.key)}.`);
+          },
+        },
+      });
     });
-    row.append(label, line, msg);
+    row.append(fieldLabel(field, input.id), line, msg);
     return row;
   }
 
@@ -234,7 +326,7 @@
         showMsg(msg, resultMessage(result), true);
         return false;
       }
-      showMsg(msg, 'Saved.', false);
+      showMsg(msg, '', false);
       return true;
     } catch (e) {
       showMsg(msg, e.message, true);
@@ -254,12 +346,7 @@
   App.onStatus(data => {
     locked = !!data.config_locked;
     applyLock();
-  });
-
-  document.addEventListener('DOMContentLoaded', () => {
-    document.getElementById('homeBtn').addEventListener('click', () => {
-      document.getElementById('settingsHomeBanner').classList.remove('active');
-    });
+    document.getElementById('settingsHomeBanner').classList.toggle('active', !!data.homing_invalidated);
   });
 
   let shown = false;

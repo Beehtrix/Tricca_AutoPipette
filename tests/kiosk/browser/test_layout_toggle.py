@@ -28,6 +28,7 @@ def test_touch_is_the_default_and_the_switch_is_remembered(
     expect(html).not_to_have_class(DESKTOP)
 
     open_page(page, "settings")
+    page.click("#settingsDisplay summary")
     page.click("#layoutToggleBtn")
     expect(html).to_have_class(DESKTOP)
     expect(page.locator("#layoutToggleLabel")).to_have_text("Touch")

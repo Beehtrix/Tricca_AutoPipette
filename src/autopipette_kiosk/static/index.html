@@ -349,31 +349,30 @@ STOP<span class="stop-sub">unavailable</span>
       <div class="banner banner-info" id="settingsLockBanner">
         <svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg> Locked while a protocol is running.
       </div>
+      <!-- Shown while homing is invalidated (settings.js, from the status
+           stream), so it clears when a home completes, not when Home is tapped. -->
       <div class="banner banner-warn" id="settingsHomeBanner">
-        <svg class="icon" aria-hidden="true"><use href="#i-warn"/></svg> Home required: the system profile changed, so
-        homing was invalidated. Press Home before moving.
-      </div>
-      <div class="hint">
-        Pipette and gantry values are read-only here: switch the system profile, or the
-        pipette from the header. Liquid values save as soon as you change them; leave one
-        empty to use the pipette's default.
-      </div>
-      <!-- Display (issue #293): per panel, kept in localStorage by layout.js;
-           outside #settingsContent, so it works without tapd and isn't locked. -->
-      <div class="card" id="settingsDisplay">
-        <div class="panel-header">Display</div>
-        <div class="display-row">
-          <span>Theme</span>
-          <button class="btn btn-secondary" id="themeToggleBtn">Switch to <span id="themeToggleLabel">dark</span></button>
-        </div>
-        <div class="display-row">
-          <span>Layout</span>
-          <button class="btn btn-secondary" id="layoutToggleBtn">Switch to <span id="layoutToggleLabel">Desktop</span></button>
-        </div>
+        <svg class="icon" aria-hidden="true"><use href="#i-warn"/></svg> Home required: the configuration
+        changed, so homing was invalidated. Press Home before moving.
       </div>
       <div id="settingsContent">
         <div class="tips-empty">Loading settings…</div>
       </div>
+      <!-- Display (issue #293): per panel, kept in localStorage by layout.js;
+           outside #settingsContent, so it works without tapd and isn't locked. -->
+      <details class="card settings-section" id="settingsDisplay">
+        <summary class="settings-summary"><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg>Display</summary>
+        <div class="settings-section-body">
+          <div class="display-row">
+            <span>Theme</span>
+            <button class="btn btn-secondary" id="themeToggleBtn">Switch to <span id="themeToggleLabel">dark</span></button>
+          </div>
+          <div class="display-row">
+            <span>Layout</span>
+            <button class="btn btn-secondary" id="layoutToggleBtn">Switch to <span id="layoutToggleLabel">Desktop</span></button>
+          </div>
+        </div>
+      </details>
       <!-- Developer (issue #330, build.js): developer-only features, hidden
            entirely while developer mode is off. Seven taps on the About
            line's build turn it on; the switch here turns it off. Outside
@@ -395,7 +394,7 @@ STOP<span class="stop-sub">unavailable</span>
             pinned, or restarting the machine, returns to the normal build.
           </div>
           <div class="settings-picker">
-            <select class="input" id="buildBranchSelect" data-keep-disabled></select>
+            <select class="input" id="buildBranchSelect" aria-label="Branch" data-keep-disabled></select>
             <button class="btn btn-primary" id="buildSwitchBtn" data-keep-disabled>Switch</button>
             <button class="btn btn-secondary" id="buildRefreshBtn">Refresh</button>
           </div>

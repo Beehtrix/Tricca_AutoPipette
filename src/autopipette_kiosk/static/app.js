@@ -310,14 +310,23 @@ const App = (() => {
   // ── notice line (issue #270) ─────────────────────────────────────────────
   // The result of the last header or banner action, on every tab. A refusal
   // stays in red until the next action or a tap; a success clears after
-  // 6 s. Empty text clears it.
+  // 6 s. Empty text clears it. `action` ({label, onClick}) adds one button
+  // after the text, e.g. Settings' "Saved: Undo" (issue #287); it goes with
+  // the text.
   let noticeTimer = null;
 
-  function notice(text, { error = false } = {}) {
+  function notice(text, { error = false, action = null } = {}) {
     const el = document.getElementById('noticeLine');
     clearTimeout(noticeTimer);
     el.textContent = text;
     el.classList.toggle('error', error);
+    if (action) {
+      const btn = document.createElement('button');
+      btn.className = 'btn btn-secondary notice-action';
+      btn.textContent = action.label;
+      btn.addEventListener('click', (e) => { e.stopPropagation(); notice(''); action.onClick(); });
+      el.append(' ', btn);
+    }
     if (text && !error) noticeTimer = setTimeout(() => notice(''), 6000);
   }
 

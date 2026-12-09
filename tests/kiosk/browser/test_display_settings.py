@@ -29,6 +29,7 @@ PRIMARY_PX = 67
 
 def _open_settings(page: Page) -> None:
     open_page(page, "settings")
+    page.click("#settingsDisplay summary")  # closed by default (#287)
 
 
 def _luminance(page: Page, selector: str) -> float:
