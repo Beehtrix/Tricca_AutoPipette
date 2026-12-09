@@ -294,13 +294,16 @@ STOP<span class="stop-sub">unavailable</span>
     <!-- Tips page (issue #17) -->
     <div class="page" id="page-tips">
       <div class="hint">
-        Klipper has no notion of which tip positions are occupied — this is the daemon's
-        record of what it believes is loaded. Tap a position to correct it, or use
-        "Reloaded" after physically refilling a box.
+        Which slots in each box still hold a tip. Tap a slot to correct it. After
+        putting a full box in, tap "Reloaded".
+      </div>
+      <div class="banner banner-info" id="tipsLockNote">
+        Locked while a protocol is running. If it pauses for tips, load a full box,
+        then Resume.
       </div>
       <div class="tips-legend">
         <span><span class="tip-cell present"></span>Available</span>
-        <span><span class="tip-cell used"></span>Used (returned)</span>
+        <span><span class="tip-cell used">u</span>Used (put back)</span>
         <span><span class="tip-cell"></span>Empty</span>
       </div>
       <div id="tipboxList">

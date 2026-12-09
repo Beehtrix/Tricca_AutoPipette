@@ -42,11 +42,14 @@ def test_a_paused_run_shows_the_reason_and_resumes(
     banner = page.locator("#breakpointBanner")
     expect(banner).not_to_have_class(ACTIVE)
 
-    _push_paused(live_control_plane, "Paused: Out of tips: reload tipbox, then Resume")
+    _push_paused(
+        live_control_plane,
+        "Paused: Out of tips: load a full box in tipbox, then Resume",
+    )
 
     expect(banner).to_have_class(ACTIVE)
     expect(page.locator("#breakpointMsg")).to_have_text(
-        "Paused: Out of tips: reload tipbox, then Resume"
+        "Paused: Out of tips: load a full box in tipbox, then Resume"
     )
     with page.expect_request("**/run/resume"):
         page.click("#pauseResumeBtn")
