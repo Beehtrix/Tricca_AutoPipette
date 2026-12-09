@@ -231,7 +231,7 @@ def test_controls_grey_out_while_klipper_is_not_ready(
     expect(page.locator("#loadBtn")).to_be_disabled()
     expect(page.locator("#calStartBtn")).to_be_disabled()
     for panel in page.locator(".move-panel").all():
-        expect(panel).to_have_class(re.compile(r"\bdisabled\b"))
+        expect(panel).to_have_class(re.compile(r"\blocked\b"))
     expect(page.locator("#stopBtn")).to_be_enabled()
 
     _klippy(live_control_plane, "ready")

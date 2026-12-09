@@ -291,7 +291,7 @@ def test_location_dropdown_lists_locations_and_shows_a_well_grid_for_a_plate(
 
     cells = page.locator("#moveLocWells .tip-cell")
     expect(cells).to_have_count(4)  # 1x4
-    expect(cells.nth(0)).to_have_attribute("title", "A1")
+    expect(cells.nth(0)).to_have_attribute("aria-label", "A1")
     expect(cells.nth(0)).to_have_class(re.compile(r"\bselected\b"))
     expect(page.locator("#moveLocGoBtn")).to_have_text("Go to plate_a A1")
 
@@ -305,7 +305,7 @@ def test_location_go_sends_the_picked_well(
     page.click('.move-view-btn[data-view="loc"]')
     page.select_option("#moveLocSelect", "plate_a")
 
-    page.click('#moveLocWells .tip-cell[title="A3"]')
+    page.click('#moveLocWells .tip-cell[aria-label="A3"]')
     expect(page.locator("#moveLocGoBtn")).to_have_text("Go to plate_a A3")
     with page.expect_request("**/move_loc") as request:
         page.click("#moveLocGoBtn")

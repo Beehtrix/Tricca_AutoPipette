@@ -49,3 +49,16 @@ def test_page_uses_the_logo_as_its_icon() -> None:
     html = (STATIC / "index.html").read_text(encoding="utf-8")
     assert '<link rel="icon" href="/static/tricca-logo.png"' in html
     assert "<title>Tricca AutoPipette</title>" in html
+
+
+def test_no_native_dialogs_in_scripts() -> None:
+    # A browser dialog in a kiosk with no window manager (#290): confirms
+    # are in the page (App.confirmTap), results on the notice line.
+    dialog = re.compile(r"\b(?:window\.)?(?:alert|confirm|prompt)\s*\(")
+    found = [
+        f"{path.name}:{n}: {line.strip()}"
+        for path in sorted(STATIC.glob("*.js"))
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if dialog.search(line) and not line.strip().startswith("//")
+    ]
+    assert found == []
