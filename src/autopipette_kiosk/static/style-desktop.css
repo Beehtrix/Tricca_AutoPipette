@@ -218,13 +218,6 @@ html.desktop-mode #page-settings.active {
   gap: 20px;
 }
 
-html.desktop-mode .settings-columns {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(240px, 1fr));
-  flex-direction: unset;
-  gap: 20px;
-}
-
 html.desktop-mode #page-settings .btn { font-size: 13px; padding: 0 16px; }
 
 html.desktop-mode .settings-liquids {
@@ -234,7 +227,7 @@ html.desktop-mode .settings-liquids {
   gap: 16px;
 }
 
-html.desktop-mode .settings-liquid { padding: 14px 16px; gap: 10px; }
+html.desktop-mode .settings-liquid { padding: 14px 16px; gap: 10px; grid-template-columns: 1fr; }
 
 /* ── Calibrate page ── */
 html.desktop-mode #page-calibrate.active {

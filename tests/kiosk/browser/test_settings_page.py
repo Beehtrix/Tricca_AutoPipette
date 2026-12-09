@@ -9,7 +9,7 @@ import json
 import shutil
 import urllib.request
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
@@ -20,6 +20,9 @@ from support.live_control_plane import LiveControlPlane
 from support.live_kiosk_server import LiveKioskServer
 
 from tricca_autopipette.core.pipette_constants import DefaultFilenames, DefaultPaths
+
+if TYPE_CHECKING:
+    from fakes.fake_moonraker_state import FakeMoonrakerState
 
 
 @pytest.fixture
@@ -103,9 +106,15 @@ def test_pipette_and_gantry_values_are_shown_read_only(
     expect(page.locator("#settingsPipette")).to_contain_text(
         settings["pipette"]["name"]
     )
-    expect(page.locator('#settingsGantry [data-key="speed_xy"]')).to_contain_text(
-        f"{speed_xy['value']:g}"
-    )
+    value = page.locator('#settingsGantry [data-key="speed_xy"]')
+    expect(value).to_be_hidden()
+
+    page.click("#settingsGantry > summary")
+    page.click("#settingsGantryValues > summary")
+
+    expect(value).to_be_visible()
+    expect(value).to_contain_text("XY speed (mm/min)")
+    expect(value).to_contain_text(f"{speed_xy['value']:g}")
     for panel in ("#settingsPipette", "#settingsGantry"):
         controls = page.locator(f"{panel} input, {panel} select, {panel} button")
         expect(controls).to_have_count(0)
@@ -119,12 +128,43 @@ def test_switching_the_system_profile_asks_for_a_home(
     (local / "system" / "other.json").write_text(json.dumps(other))
     _open_settings(page, live_kiosk_server)
 
+    page.click("#settingsSystem > summary")
     page.locator("#settingsSystemSelect").select_option("other.json")
     page.locator("#settingsSystem").get_by_role("button", name="Switch").click()
 
     expect(page.locator("#settingsHomeBanner")).to_be_visible()
     expect(page.locator("#pipettePill")).to_contain_text("default_p100")
     assert _settings(live_kiosk_server)["system_profile"] == "other.json"
+
+
+def test_home_required_clears_when_homing_completes_not_on_the_tap(
+    page: Page,
+    live_kiosk_server_with_moonraker: LiveKioskServer,
+    live_control_plane: LiveControlPlane,
+    local: Path,
+) -> None:
+    machine = cast("FakeMoonrakerState", live_control_plane.service.moonraker_state)
+    machine.klippy_state = "ready"
+    (local / "system" / "other.json").write_text(
+        (local / "system" / DefaultFilenames.CONFIG_SYSTEM).read_text()
+    )
+    _open_settings(page, live_kiosk_server_with_moonraker)
+    page.click("#settingsSystem > summary")
+    page.locator("#settingsSystemSelect").select_option("other.json")
+    page.locator("#settingsSystem").get_by_role("button", name="Switch").click()
+    banner = page.locator("#settingsHomeBanner")
+    expect(banner).to_be_visible()
+
+    page.click("#homeBtn")
+
+    expect(page.locator("#noticeLine")).not_to_have_text("Homing…")
+    expect(banner).to_be_visible()
+
+    # As Moonraker reporting the home job completed would.
+    live_control_plane.service._homing_invalidated = False
+    live_control_plane.service._broadcast_status()
+
+    expect(banner).to_be_hidden()
 
 
 @pytest.mark.usefixtures("local")
@@ -164,14 +204,67 @@ def test_a_low_risk_liquid_edit_round_trips(
     row.locator("input").fill("1.7")
     row.locator("input").press("Enter")
 
-    expect(row.locator(".move-feedback")).to_have_text("Saved.")
+    expect(page.locator("#noticeLine")).to_contain_text("Saved Viscosity (cP)")
+    assert _water_viscosity(live_kiosk_server) == 1.7  # ruff:ignore[float-equality-comparison]
+
+
+def _water_viscosity(server: LiveKioskServer) -> Any:
     water = next(
-        r
-        for r in _settings(live_kiosk_server)["liquids"]["loaded"]
-        if r["name"] == "water"
+        r for r in _settings(server)["liquids"]["loaded"] if r["name"] == "water"
     )
-    viscosity = next(f for f in water["fields"] if f["key"] == "viscosity_cP")
-    assert viscosity["value"] == 1.7  # ruff:ignore[float-equality-comparison]
+    return next(f for f in water["fields"] if f["key"] == "viscosity_cP")["value"]
+
+
+@pytest.mark.usefixtures("local")
+def test_undo_on_the_notice_line_writes_the_old_value_back(
+    page: Page, live_kiosk_server: LiveKioskServer
+) -> None:
+    _open_settings(page, live_kiosk_server)
+    field = page.locator(f"{_WATER_VISCOSITY} input")
+    expect(field).to_have_value("1")
+    field.fill("1.7")
+    field.press("Enter")
+
+    page.locator("#noticeLine").get_by_role("button", name="Undo").click()
+
+    expect(page.locator("#noticeLine")).to_contain_text("Undone")
+    expect(field).to_have_value("1")
+    assert _water_viscosity(live_kiosk_server) == 1
+
+
+@pytest.mark.usefixtures("local")
+def test_only_liquids_start_open_and_fields_have_plain_labels(
+    page: Page, live_kiosk_server: LiveKioskServer
+) -> None:
+    _open_settings(page, live_kiosk_server)
+
+    for section in ("System", "Pipette", "Gantry", "Display"):
+        expect(page.locator(f"#settings{section}")).not_to_have_attribute("open", "")
+    expect(page.locator("#settingsLiquids")).to_have_attribute("open", "")
+    # Labelled by name and unit, the config key below.
+    row = page.locator(_WATER_VISCOSITY)
+    expect(row.get_by_label("Viscosity (cP)")).to_be_visible()
+    expect(row).to_contain_text("viscosity_cP")
+    unnamed = page.evaluate(
+        """() => [...document.querySelectorAll(
+                '#page-settings input, #page-settings select')]
+            .filter(el => !el.labels.length && !el.ariaLabel
+                && !el.getAttribute("aria-labelledby"))
+            .length"""
+    )
+    assert unnamed == 0
+
+
+@pytest.mark.usefixtures("local")
+def test_an_opened_section_stays_open_across_a_rerender(
+    page: Page, live_kiosk_server: LiveKioskServer
+) -> None:
+    _open_settings(page, live_kiosk_server)
+    page.click("#settingsGantry > summary")
+
+    _load(page, "water.json")  # a successful action re-renders
+
+    expect(page.locator("#settingsGantry")).to_have_attribute("open", "")
 
 
 @pytest.mark.usefixtures("local")
