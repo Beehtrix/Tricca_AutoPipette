@@ -136,7 +136,7 @@ const App = (() => {
   // re-fetches (its onShow); the run status arrives on the socket anyway.
   const BANNER_DELAY_MS = 2000;
   const LONG_OUTAGE_MS = 60000;
-  const LOCKED = 'main > .page > *, #homeBtn, #pipettePill, #pipetteSwitcher, .breakpoint-actions, .fault-banner';
+  const LOCKED = 'main > .page:not(#page-more) > *, #homeBtn, #pipettePill, #pipetteSwitcher, .breakpoint-actions, .fault-banner';
   let kioskUp = true;
   let connTimers = [];
 
@@ -252,7 +252,10 @@ const App = (() => {
     document.getElementById('faultTitle').textContent = view.title;
     document.getElementById('faultMsg').textContent = view.msg;
     document.getElementById('faultRestartBtn').hidden = view.action !== 'restart';
-    document.getElementById('faultHomeBtn').hidden = view.action !== 'home';
+    // Stays hidden while its "Home all axes?" confirm is showing.
+    const homeBtn = document.getElementById('faultHomeBtn');
+    const asking = homeBtn.nextElementSibling?.classList.contains('confirm-group');
+    homeBtn.hidden = view.action !== 'home' || !!asking;
   }
 
   // One tap, no confirm (issue #267). Results go to the notice line.
@@ -395,6 +398,9 @@ const App = (() => {
   // only ever needs the shared status stream) just never registers one. ──
   const pages = {}; // id -> { onShow, onHide }
   let activePage = null;
+  // Expert pages, reached from the More tab, which stays highlighted on
+  // them (issue #284).
+  const MORE_PAGES = ['settings', 'calibrate', 'commands'];
 
   function registerPage(id, hooks) {
     pages[id] = hooks || {};
@@ -402,8 +408,9 @@ const App = (() => {
 
   function switchTo(id) {
     if (id === activePage) return;
+    const tab = MORE_PAGES.includes(id) ? 'more' : id;
     document.querySelectorAll('.tab-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.page === id);
+      btn.classList.toggle('active', btn.dataset.page === tab);
     });
     document.querySelectorAll('.page').forEach(page => {
       page.classList.toggle('active', page.id === `page-${id}`);
@@ -415,7 +422,7 @@ const App = (() => {
   }
 
   function initTabBar() {
-    document.querySelectorAll('.tab-btn').forEach(btn => {
+    document.querySelectorAll('.tab-btn, .more-item').forEach(btn => {
       btn.addEventListener('click', () => switchTo(btn.dataset.page));
     });
     // Whichever page's markup already carries `active` (always "run" -- a
@@ -467,8 +474,12 @@ const App = (() => {
 
   // ── init ─────────────────────────────────────────────────────────────
   function init() {
-    document.getElementById('homeBtn').addEventListener('click', home);
-    document.getElementById('faultHomeBtn').addEventListener('click', home);
+    // Home moves every axis, so it asks first (#266); STOP never does.
+    for (const id of ['homeBtn', 'faultHomeBtn']) {
+      confirmTap(document.getElementById(id), {
+        question: 'Home all axes?', yes: 'Yes, home', no: 'Not now', onYes: home,
+      });
+    }
     document.getElementById('stopBtn').addEventListener('click', () => post('/stop', 'Emergency stop sent. Restart firmware, then home.'));
     document.getElementById('faultRestartBtn').addEventListener('click', () => post('/firmware_restart'));
     // STOP is live unless the kiosk has lost tapd: #273 sets `disconnected`

@@ -24,6 +24,7 @@ pytest.importorskip("playwright")
 from fakes.fake_moonraker_state import FakeMoonrakerState
 from fakes.fake_websocket_client import FakeWebSocketClient
 from playwright.sync_api import Page, expect
+from support.kiosk_nav import open_page
 from support.live_control_plane import LiveControlPlane
 from support.live_kiosk_server import LiveKioskServer
 
@@ -51,7 +52,7 @@ def test_stop_is_on_every_tab_and_large(
     page.goto(live_kiosk_server.url)
     stop = page.locator("#stopBtn")
     for tab in TABS:
-        page.click(f'.tab-btn[data-page="{tab}"]')
+        open_page(page, tab)
         expect(stop).to_be_visible()
         expect(stop).to_be_enabled()
     box = stop.bounding_box()
@@ -156,7 +157,7 @@ def test_shutdown_banner_offers_restart_firmware_on_every_tab(
     banner = page.locator("#faultBanner")
 
     for tab in TABS:
-        page.click(f'.tab-btn[data-page="{tab}"]')
+        open_page(page, tab)
         expect(banner).to_be_visible()
     expect(banner).to_contain_text("Klipper shutdown")
     expect(banner).to_contain_text("Emergency stop: run FIRMWARE_RESTART")
@@ -218,7 +219,7 @@ def test_controls_grey_out_while_klipper_is_not_ready(
 ) -> None:
     page.goto(live_kiosk_server.url)
     _wait_live(page)
-    page.click('.tab-btn[data-page="commands"]')
+    open_page(page, "commands")
     page.fill("#commandInput", "vol_to_mm 10")
     expect(page.locator("#commandSendBtn")).to_be_enabled()
 
@@ -273,8 +274,10 @@ def test_after_a_restart_the_banner_asks_for_a_home_until_one_completes(
     _klippy(live_control_plane, "ready")
 
     expect(banner).to_contain_text("Home required")
+    banner.get_by_role("button", name="Home").click()
+    expect(banner).to_contain_text("Home all axes?")
     with page.expect_request("**/home"):
-        banner.get_by_role("button", name="Home").click()
+        banner.get_by_role("button", name="Yes, home").click()
 
     _toolhead(live_control_plane, "xyz")
     expect(banner).to_be_hidden()
@@ -355,7 +358,7 @@ def test_lock_banners_name_the_reason(
 ) -> None:
     page.goto(live_kiosk_server.url)
     _wait_live(page)
-    page.click(f'.tab-btn[data-page="{tab}"]')
+    open_page(page, tab)
     lock = page.locator(banner)
 
     _klippy(live_control_plane, "shutdown", "Emergency stop")

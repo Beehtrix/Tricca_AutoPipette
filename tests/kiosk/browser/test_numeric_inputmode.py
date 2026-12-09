@@ -7,6 +7,7 @@ import pytest
 pytest.importorskip("playwright")
 
 from playwright.sync_api import Page, expect
+from support.kiosk_nav import open_page
 from support.live_kiosk_server import LiveKioskServer
 
 
@@ -15,7 +16,7 @@ def test_every_number_input_asks_for_a_number_pad(
 ) -> None:
     page.goto(live_kiosk_server.url)
     # Settings builds its liquid fields in JS; render them before looking.
-    page.click('.tab-btn[data-page="settings"]')
+    open_page(page, "settings")
     expect(page.locator(".settings-liquid input").first).to_be_attached()
 
     modes = page.locator('input[type="number"]').evaluate_all(

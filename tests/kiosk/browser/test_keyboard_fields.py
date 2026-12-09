@@ -15,6 +15,7 @@ import pytest
 pytest.importorskip("playwright")
 
 from playwright.sync_api import Page, ViewportSize, expect
+from support.kiosk_nav import open_page
 from support.live_kiosk_server import LiveKioskServer
 
 OSK_PX = 190
@@ -31,7 +32,7 @@ def test_the_last_settings_field_scrolls_above_the_keyboard(
 ) -> None:
     page.set_viewport_size(PANEL)
     page.goto(live_kiosk_server.url)
-    page.click('.tab-btn[data-page="settings"]')
+    open_page(page, "settings")
     last = ".settings-liquid input >> nth=-1"
     expect(page.locator(last)).to_be_attached()
 
@@ -47,7 +48,7 @@ def test_the_space_goes_when_focus_leaves_the_fields(
 ) -> None:
     page.set_viewport_size(PANEL)
     page.goto(live_kiosk_server.url)
-    page.click('.tab-btn[data-page="commands"]')
+    open_page(page, "commands")
     page.locator("#commandInput").focus()
     expect(page.locator("html")).to_have_class(OPEN)
     padded = page.eval_on_selector(

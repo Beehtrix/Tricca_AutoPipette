@@ -14,6 +14,7 @@ import pytest
 pytest.importorskip("playwright")
 
 from playwright.sync_api import Page, expect
+from support.kiosk_nav import open_page
 from support.live_kiosk_server import LiveKioskServer
 
 DESKTOP = re.compile(r"\bdesktop-mode\b")
@@ -26,7 +27,7 @@ def test_touch_is_the_default_and_the_switch_is_remembered(
     html = page.locator("html")
     expect(html).not_to_have_class(DESKTOP)
 
-    page.click('.tab-btn[data-page="settings"]')
+    open_page(page, "settings")
     page.click("#settingsDisplay summary")
     page.click("#layoutToggleBtn")
     expect(html).to_have_class(DESKTOP)

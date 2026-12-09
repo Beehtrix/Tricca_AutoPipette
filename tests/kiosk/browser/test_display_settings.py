@@ -17,6 +17,7 @@ import pytest
 pytest.importorskip("playwright")
 
 from playwright.sync_api import Page, expect
+from support.kiosk_nav import open_page
 from support.live_kiosk_server import LiveKioskServer
 
 DARK = re.compile(r"\btheme-dark\b")
@@ -27,7 +28,7 @@ PRIMARY_PX = 67
 
 
 def _open_settings(page: Page) -> None:
-    page.click('.tab-btn[data-page="settings"]')
+    open_page(page, "settings")
     page.click("#settingsDisplay summary")  # closed by default (#287)
 
 
@@ -102,7 +103,7 @@ def test_shared_components_meet_the_touch_sizes(
 ) -> None:
     page.set_viewport_size({"width": 800, "height": 480})
     page.goto(live_kiosk_server.url)
-    page.click(f'.tab-btn[data-page="{tab}"]')
+    open_page(page, tab)
     page.wait_for_timeout(300)
 
     small = [

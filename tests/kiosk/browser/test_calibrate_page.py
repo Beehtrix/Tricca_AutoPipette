@@ -15,6 +15,7 @@ import pytest
 pytest.importorskip("playwright")
 
 from playwright.sync_api import Page, expect
+from support.kiosk_nav import open_page
 from support.live_control_plane import LiveControlPlane
 from support.live_kiosk_server import LiveKioskServer
 
@@ -43,7 +44,7 @@ def local_pipettes(
 
 def _open(page: Page, server: LiveKioskServer) -> None:
     page.goto(server.url)
-    page.click('.tab-btn[data-page="calibrate"]')
+    open_page(page, "calibrate")
     expect(page.locator('#calSourceSelect option[value="plate_a"]')).to_be_attached()
 
 

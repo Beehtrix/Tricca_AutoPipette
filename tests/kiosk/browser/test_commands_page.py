@@ -12,6 +12,7 @@ import pytest
 pytest.importorskip("playwright")
 
 from playwright.sync_api import Page, expect
+from support.kiosk_nav import open_page
 from support.live_control_plane import LiveControlPlane
 from support.live_kiosk_server import LiveKioskServer
 
@@ -20,7 +21,7 @@ from tricca_autopipette.daemon.service import RunStatus
 
 def _open(page: Page, url: str) -> None:
     page.goto(url)
-    page.click(".tab-btn[data-page=commands]")
+    open_page(page, "commands")
 
 
 def test_a_command_shows_its_result(

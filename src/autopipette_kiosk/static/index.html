@@ -74,17 +74,15 @@ STOP<span class="stop-sub">unavailable</span>
     <div class="pipette-switcher-note">Eject the tip before switching. Home required after switching.</div>
   </div>
 
-  <!-- Tab bar (issue #25) -- a data-driven registry lives in app.js; this
-       markup is the two tabs that registry currently knows about. -->
+  <!-- Tab bar (issue #25): the bench operator's pages, then More (issue
+       #284), which holds the expert pages (app.js's MORE_PAGES). -->
   <nav class="tab-bar" id="tabBar">
     <button class="tab-btn" data-page="protocols">Protocols</button>
     <button class="tab-btn active" data-page="run">Run</button>
     <button class="tab-btn" data-page="tips">Tips</button>
     <button class="tab-btn" data-page="move">Move</button>
     <button class="tab-btn" data-page="deck">Deck</button>
-    <button class="tab-btn" data-page="settings">Settings</button>
-    <button class="tab-btn" data-page="calibrate">Calibrate</button>
-    <button class="tab-btn" data-page="commands">Commands</button>
+    <button class="tab-btn" data-page="more">More</button>
   </nav>
 
   <main>
@@ -325,6 +323,24 @@ STOP<span class="stop-sub">unavailable</span>
         <div class="card deck-info" id="deckInfo">
           <div class="deck-info-placeholder">Tap a location to see its details.</div>
         </div>
+      </div>
+    </div>
+
+    <!-- More (issue #284): the expert pages, kept off the tab bar -->
+    <div class="page" id="page-more">
+      <div class="more-list">
+        <button class="btn btn-secondary more-item" data-page="settings">
+          <span class="more-item-title">Settings</span>
+          <span class="more-item-desc">Liquids, system profile, display, build</span>
+        </button>
+        <button class="btn btn-secondary more-item" data-page="calibrate">
+          <span class="more-item-title">Calibrate</span>
+          <span class="more-item-desc">Weigh dispenses to correct the pipette's volume curve</span>
+        </button>
+        <button class="btn btn-secondary more-item" data-page="commands">
+          <span class="more-item-title">Commands</span>
+          <span class="more-item-desc">Type one command, as in a protocol file</span>
+        </button>
       </div>
     </div>
 

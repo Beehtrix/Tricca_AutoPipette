@@ -17,6 +17,7 @@ pytest.importorskip("playwright")
 
 from playwright.sync_api import Page, expect
 from support.fake_tap_branch import FakeTapBranch
+from support.kiosk_nav import open_page
 from support.live_control_plane import LiveControlPlane
 from support.live_kiosk_server import LiveKioskServer
 
@@ -51,7 +52,7 @@ def live_control_plane(
 
 def open_settings(page: Page, server: LiveKioskServer) -> None:
     page.goto(server.url)
-    page.click('.tab-btn[data-page="settings"]')
+    open_page(page, "settings")
     expect(page.locator("#settingsBuild")).to_be_visible()
 
 
@@ -149,7 +150,7 @@ def test_a_failed_switch_shows_once(
     expect(notice).to_have_text("Switch to dev/foo failed; back on the pinned build.")
 
     page.reload()
-    page.click('.tab-btn[data-page="settings"]')
+    open_page(page, "settings")
     expect(page.locator("#buildLastSummary")).to_contain_text("failed")
     expect(page.locator("#buildLastLog")).to_have_text(
         "ModuleNotFoundError: No module named 'newdep'"

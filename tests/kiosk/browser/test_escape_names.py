@@ -7,6 +7,7 @@ import pytest
 pytest.importorskip("playwright")
 
 from playwright.sync_api import Page, expect
+from support.kiosk_nav import open_page
 from support.live_control_plane import LiveControlPlane
 from support.live_kiosk_server import LiveKioskServer
 
@@ -33,7 +34,7 @@ def test_location_name_in_a_dropdown_is_literal_text(
     lm = live_control_plane.service._autopipette.location_manager
     lm.set_coordinate(NAME, Coordinate(x=1.0, y=2.0, z=3.0))
     page.goto(live_kiosk_server.url)
-    page.click(f'.tab-btn[data-page="{tab}"]')
+    open_page(page, tab)
 
     options = page.locator(f"{select} option")
     expect(options).to_have_count(2)
