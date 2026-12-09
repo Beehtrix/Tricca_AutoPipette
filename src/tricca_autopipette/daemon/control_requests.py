@@ -500,6 +500,14 @@ class ControlRequests(JsonRpcRequestBuilder):
         """
         return self.gen_request("util.gcode_print", dataclasses.asdict(args))
 
+    def outputs(self) -> dict[str, Any]:
+        """Build a request listing Klipper's named outputs and fans (issue #348).
+
+        Returns:
+            Request for each output's name, kind and live state.
+        """
+        return self.gen_request("util.outputs")
+
     def webcam_url(self) -> dict[str, Any]:
         """Build a request for the webcam stream URL.
 

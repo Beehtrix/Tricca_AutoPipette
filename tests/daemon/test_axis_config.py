@@ -16,8 +16,11 @@ from fakes.fake_websocket_client import FakeWebSocketClient
 from tricca_autopipette.daemon.moonraker_state import (
     AxisConfig,
     MoonrakerStateTracker,
+    Output,
     PipetteAxis,
     PlateAxis,
+    live_output_values,
+    merge_live_outputs,
     parse_axis_config,
 )
 from tricca_autopipette.daemon.service import AutoPipetteService
@@ -161,3 +164,76 @@ class TestSystemSummary:
         service.moonraker_state = None
 
         assert service.system_summary().data["extra_axes"] == asdict(AxisConfig())  # type: ignore[index]
+
+
+def _outputs_status() -> dict[str, Any]:
+    return {
+        "configfile": {
+            "settings": {
+                "output_pin nitrogen": {"pin": "PF7", "shutdown_value": 0.0},
+                "output_pin _hidden": {"pin": "PA1"},
+                "fan_generic fan": {"pin": "PF9"},
+                "fan_generic _klipper_own": {"pin": "PB1"},
+                "printer": {"kinematics": "corexy"},
+            }
+        }
+    }
+
+
+class TestOutputs:
+    """Named outputs discovered from Klipper's configfile (issue #348)."""
+
+    def test_output_pins_and_generic_fans_are_discovered_hidden_ones_skipped(
+        self,
+    ) -> None:
+        assert parse_axis_config(_outputs_status()).outputs == (
+            Output("nitrogen", "output_pin"),
+            Output("fan", "fan_generic"),
+        )
+
+    def test_discovered_outputs_are_subscribed_and_tracked_live(
+        self, fake_websocket_client: FakeWebSocketClient
+    ) -> None:
+        fake_websocket_client.queue_response({"result": {"status": {}}})
+        fake_websocket_client.queue_response({"result": {"status": _outputs_status()}})
+        fake_websocket_client.queue_response({
+            "result": {
+                "status": {
+                    "webhooks": {"state": "ready"},
+                    "output_pin nitrogen": {"value": 1.0},
+                    "fan_generic fan": {"speed": 0.25},
+                }
+            }
+        })
+        tracker = _tracker(fake_websocket_client)
+        tracker.start()
+
+        assert tracker.axis_config.outputs  # discovery re-subscribes
+
+        subscribe = fake_websocket_client.sent_requests[-1]
+        assert subscribe["method"] == "printer.objects.subscribe"
+        objects = subscribe["params"]["objects"]
+        assert objects["output_pin nitrogen"] == ["value"]
+        assert objects["fan_generic fan"] == ["speed"]
+        assert (tracker.output_value("nitrogen"), tracker.output_value("fan")) == (
+            1.0,
+            0.25,
+        )
+
+        fake_websocket_client.trigger_notification(
+            "notify_status_update", [{"fan_generic fan": {"speed": 0.0}}, 1.0]
+        )
+        assert (tracker.output_value("nitrogen"), tracker.output_value("fan")) == (
+            1.0,
+            0.0,
+        )
+
+    def test_live_values_are_keyed_by_name(self) -> None:
+        live: dict[str, dict[str, Any]] = {}
+
+        assert merge_live_outputs(
+            live,
+            {"output_pin nitrogen": {"value": 1.0}, "toolhead": {}},
+        )
+        assert not merge_live_outputs(live, {"toolhead": {}})
+        assert live_output_values(live) == {"nitrogen": 1.0}

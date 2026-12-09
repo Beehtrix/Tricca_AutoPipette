@@ -62,6 +62,19 @@ class FakeMoonrakerState:
         self.plunger_homed = False
         #: Live raw positions ``axis_position`` reports, by axis letter.
         self.positions: dict[str, float] = {}
+        #: Live output states ``output_value`` reports, by name (issue #348).
+        self.output_values: dict[str, float] = {}
+
+    def output_value(self, name: str) -> float | None:
+        """Report ``output_values[name]``, None if the test set none.
+
+        Args:
+            name: Output name.
+
+        Returns:
+            The value the test set, or None.
+        """
+        return self.output_values.get(name)
 
     def is_homed(self) -> bool:
         """Return the fake's configured homed state."""

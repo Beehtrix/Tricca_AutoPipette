@@ -8,10 +8,12 @@ domain computation/lookup rather than rendering a `rich.table.Table`.
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from typing import Any
 
 import pytest
+from fakes.fake_moonraker_state import FakeMoonrakerState
 from fakes.fake_websocket_client import FakeWebSocketClient
 
 from tricca_autopipette.commands.tap_cmd_parsers import (
@@ -22,6 +24,7 @@ from tricca_autopipette.commands.tap_cmd_parsers import (
 )
 from tricca_autopipette.core.gcode_commands import GCode
 from tricca_autopipette.core.volume_converter import VolumeConverter
+from tricca_autopipette.daemon.moonraker_state import AxisConfig, Output
 from tricca_autopipette.daemon.service import AutoPipetteService
 
 
@@ -111,6 +114,140 @@ class TestTrigger:
 
         assert result.ok is True
         assert written == [["M400\n", "SET_PIN PIN=shaker VALUE=0\n"]]
+
+
+def _discover_outputs(service: AutoPipetteService) -> FakeMoonrakerState:
+    state = service.moonraker_state
+    assert isinstance(state, FakeMoonrakerState)
+    state.axis_config = AxisConfig(  # type: ignore[misc]
+        outputs=(Output("nitrogen", "output_pin"), Output("fan", "fan_generic"))
+    )
+    return state
+
+
+class TestNamedOutputs:
+    """Outputs discovered from Klipper's config (issue #348)."""
+
+    def test_a_discovered_pin_is_set_by_its_name(
+        self, service: AutoPipetteService
+    ) -> None:
+        written = _wire_trigger_pins(service)
+        _discover_outputs(service)
+
+        result = service.trigger(TriggerArgs(channel="nitrogen", state="on"))
+
+        assert result.ok is True
+        assert written == [["M400\n", "SET_PIN PIN=nitrogen VALUE=1\n"]]
+
+    def test_a_fan_takes_a_fraction_and_on_off(
+        self, service: AutoPipetteService
+    ) -> None:
+        written = _wire_trigger_pins(service)
+        _discover_outputs(service)
+
+        assert service.trigger(TriggerArgs(channel="fan", state="0.4")).ok
+        assert service.trigger(TriggerArgs(channel="fan", state="on")).ok
+
+        assert written == [
+            ["M400\n", "SET_FAN_SPEED FAN=fan SPEED=0.4\n"],
+            ["M400\n", "SET_FAN_SPEED FAN=fan SPEED=1\n"],
+        ]
+
+    @pytest.mark.parametrize(
+        ("channel", "state", "message"),
+        [
+            ("nitrogen", "0.5", "Invalid state '0.5'. Valid: off, on"),
+            ("fan", "1.5", "Invalid state '1.5'. Valid: off, on, or 0 to 1"),
+            ("fan", "nan", "Invalid state 'nan'. Valid: off, on, or 0 to 1"),
+        ],
+    )
+    def test_a_fraction_is_only_for_a_fan_and_within_0_to_1(
+        self, service: AutoPipetteService, channel: str, state: str, message: str
+    ) -> None:
+        written = _wire_trigger_pins(service)
+        _discover_outputs(service)
+
+        result = service.trigger(TriggerArgs(channel=channel, state=state))
+
+        assert (result.ok, result.message) == (False, message)
+        assert written == []
+
+    def test_unknown_names_lists_aliases_and_discovered_outputs(
+        self, service: AutoPipetteService
+    ) -> None:
+        _wire_trigger_pins(service)
+        _discover_outputs(service)
+
+        result = service.trigger(TriggerArgs(channel="lid", state="on"))
+
+        assert result.message == (
+            "Invalid channel 'lid'. Valid: air, fan, nitrogen, shake"
+        )
+
+    def test_hidden_names_are_refused(self, service: AutoPipetteService) -> None:
+        _wire_trigger_pins(service)
+        _discover_outputs(service)
+
+        assert not service.trigger(TriggerArgs(channel="_hidden", state="on")).ok
+
+    def test_an_alias_to_a_discovered_fan_drives_the_fan(
+        self, service: AutoPipetteService
+    ) -> None:
+        written = _wire_trigger_pins(service)
+        _discover_outputs(service)
+        service._autopipette.system_config.trigger_pins["blower"] = "fan"
+
+        assert service.trigger(TriggerArgs(channel="blower", state="0.5")).ok
+        assert written == [["M400\n", "SET_FAN_SPEED FAN=fan SPEED=0.5\n"]]
+
+    def test_outputs_lists_each_with_its_kind_and_live_state(
+        self, service: AutoPipetteService
+    ) -> None:
+        state = _discover_outputs(service)
+        state.output_values = {"nitrogen": 1.0}
+
+        result = service.outputs()
+
+        assert result.ok is True
+        assert result.data == {
+            "outputs": [
+                {"name": "nitrogen", "kind": "output_pin", "value": 1.0},
+                {"name": "fan", "kind": "fan_generic", "value": None},
+            ]
+        }
+
+    def test_outputs_without_any_says_so(self, service: AutoPipetteService) -> None:
+        result = service.outputs()
+
+        assert (result.ok, result.message) == (True, "No outputs configured")
+        assert result.data == {"outputs": []}
+
+    def test_cancel_turns_every_output_off(self, service: AutoPipetteService) -> None:
+        _wire_trigger_pins(service)
+        _discover_outputs(service)
+
+        asyncio.run(service.cancel_run())
+
+        client = service.client
+        assert isinstance(client, FakeWebSocketClient)
+        assert [r["method"] for r in client.sent_requests] == [
+            "printer.print.cancel",
+            "printer.gcode.script",
+        ]
+        assert client.sent_requests[1]["params"]["script"] == (
+            "SET_PIN PIN=nitrogen VALUE=0\nSET_FAN_SPEED FAN=fan SPEED=0\n"
+        )
+
+    def test_cancel_without_outputs_sends_only_the_cancel(
+        self, service: AutoPipetteService
+    ) -> None:
+        _wire_trigger_pins(service)
+
+        asyncio.run(service.cancel_run())
+
+        client = service.client
+        assert isinstance(client, FakeWebSocketClient)
+        assert [r["method"] for r in client.sent_requests] == ["printer.print.cancel"]
 
 
 class TestGcodePrint:

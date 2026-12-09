@@ -18,7 +18,7 @@ from support.live_control_plane import LiveControlPlane
 
 from autopipette_kiosk import main as kiosk_main
 from tricca_autopipette.core.coordinate import Coordinate
-from tricca_autopipette.daemon.moonraker_state import AxisConfig, PlateAxis
+from tricca_autopipette.daemon.moonraker_state import AxisConfig, Output, PlateAxis
 from tricca_autopipette.daemon.service import RunStatus
 
 
@@ -566,3 +566,85 @@ class TestDaemonErrorText:
 
         assert response.status_code == 500
         assert response.json()["detail"] == "Something went wrong: no reply from tapd"
+
+
+OUTPUTS = AxisConfig(
+    outputs=(Output("nitrogen", "output_pin"), Output("fan", "fan_generic"))
+)
+
+
+def _with_outputs(plane: LiveControlPlane) -> FakeMoonrakerState:
+    fake = plane.service.moonraker_state
+    assert isinstance(fake, FakeMoonrakerState)
+    fake.axis_config = OUTPUTS  # type: ignore[misc]
+    return fake
+
+
+class TestOutputs:
+    """The Move page's Outputs view (issue #348): `/outputs`, `/trigger`."""
+
+    def test_outputs_forwards_each_with_kind_and_state(
+        self, kiosk_client: TestClient, live_control_plane: LiveControlPlane
+    ) -> None:
+        _with_outputs(live_control_plane).output_values = {"fan": 0.5}
+
+        body = kiosk_client.get("/outputs").json()
+
+        assert body["data"]["outputs"] == [
+            {"name": "nitrogen", "kind": "output_pin", "value": None},
+            {"name": "fan", "kind": "fan_generic", "value": 0.5},
+        ]
+
+    def test_trigger_sets_a_fan(
+        self, kiosk_client: TestClient, live_control_plane: LiveControlPlane
+    ) -> None:
+        _with_outputs(live_control_plane)
+
+        response = kiosk_client.post("/trigger", json={"name": "fan", "state": "0.3"})
+
+        assert response.status_code == 200
+        assert response.json() == {
+            "ok": True,
+            "message": "Trigger 'fan' 0.3",
+            "data": None,
+        }
+
+    def test_trigger_during_a_run_is_refused(
+        self,
+        kiosk_client_with_moonraker: TestClient,
+        live_control_plane: LiveControlPlane,
+    ) -> None:
+        _with_outputs(live_control_plane)
+        live_control_plane.service._current = RunStatus(
+            status="running", filename="a.pipette"
+        )
+
+        response = kiosk_client_with_moonraker.post(
+            "/trigger", json={"name": "nitrogen", "state": "on"}
+        )
+
+        assert response.status_code == 409
+
+    def test_ws_status_carries_live_output_state(
+        self,
+        kiosk_client_with_moonraker: TestClient,
+        live_control_plane: LiveControlPlane,
+    ) -> None:
+        client = live_control_plane.service.client
+        assert isinstance(client, FakeWebSocketClient)
+
+        with kiosk_client_with_moonraker.websocket_connect("/ws/status") as ws:
+            assert ws.receive_json()["outputs"] == {}
+
+            client.trigger_notification(
+                "notify_status_update",
+                [
+                    {
+                        "output_pin nitrogen": {"value": 1.0},
+                        "fan_generic fan": {"speed": 0.25},
+                    },
+                    1.0,
+                ],
+            )
+
+            assert ws.receive_json()["outputs"] == {"nitrogen": 1.0, "fan": 0.25}

@@ -200,21 +200,22 @@ that file, not in the system file.
 - Trigger pins (`trigger_pins`, see below)
 - Deck slot boundaries (`deck_grid`, optional, see below)
 
-#### `trigger_pins` -- auxiliary hardware wiring
+#### `trigger_pins` -- optional aliases for Klipper outputs
 
-Maps each `trigger` channel alias to the Klipper `[output_pin <name>]` it
-drives on *this* machine:
+`trigger` addresses every Klipper `[output_pin <name>]` and
+`[fan_generic <name>]` by its section name (except `_`-prefixed ones), read
+from Klipper's config at startup, so no entry is needed here (issue #348).
+This map only adds aliases, for protocol files written against older
+names:
 
 ```json
 "trigger_pins": { "air": "air_valve", "shake": "shaker" }
 ```
 
-A channel is valid only if it's a key here, so `trigger lid on` fails on a
-machine with no `lid` entry, and an empty map (the default) rejects every
-channel. `trigger <channel> on|off` emits `M400` (wait for queued moves)
-then `SET_PIN PIN=<pin> VALUE=1|0`. The pin itself must be declared in the
-machine's Klipper `printer.cfg`. Nothing tracks the last commanded state or
-turns a trigger off at the end of a protocol.
+An alias whose target Klipper doesn't report is still driven as a pin.
+`trigger <name> on|off|<0..1>` emits `M400` (wait for queued moves) then
+`SET_PIN PIN=<pin> VALUE=1|0`, or for a fan `SET_FAN_SPEED FAN=<fan>
+SPEED=<0..1>`.
 
 #### `deck_grid` -- the kiosk Deck page's slots
 

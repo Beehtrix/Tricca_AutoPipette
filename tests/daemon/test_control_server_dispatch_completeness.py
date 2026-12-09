@@ -177,6 +177,7 @@ _BUILDER_CALLS: list[tuple[str, tuple[Any, ...]]] = [
     ("trigger", (TriggerArgs(channel="air", state="on"),)),
     ("gcode_print", (GcodePrintArgs(msg="hi"),)),
     ("webcam_url", ()),
+    ("outputs", ()),
     ("firmware_restart", ()),
     ("vol_to_mm", (VolToMmArgs(vol=10.0),)),
     ("command", ("vol_to_mm 10",)),

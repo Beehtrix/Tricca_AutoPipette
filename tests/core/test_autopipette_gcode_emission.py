@@ -279,18 +279,19 @@ def test_no_golden_emission_bypasses_the_klipper_interlock(never_send: str) -> N
         assert never_send not in golden.read_text(encoding="utf-8"), golden.name
 
 
-def test_set_trigger_drains_motion_then_drives_the_configured_pin(
+def test_set_output_drains_motion_then_drives_the_pin_or_fan(
     autopipette: AutoPipette,
 ) -> None:
     ap = autopipette
-    ap.system_config.trigger_pins = {"air": "air_valve", "shake": "shaker"}
     ap.get_gcode()  # drain anything buffered by setup
 
-    ap.set_trigger("air", "on")
-    ap.set_trigger("shake", "off")
+    ap.set_output("air_valve", 1)
+    ap.set_output("shaker", 0)
+    ap.set_output("fan", 0.5, fan=True)
 
-    # M400 first: SET_PIN isn't a motion command, so without it the pin
-    # flips while an already-queued move is still physically running.
+    # M400 first: SET_PIN/SET_FAN_SPEED aren't motion commands, so without it
+    # the output changes while an already-queued move is still running.
     assert _as_written(ap.get_gcode()) == (
         "M400\nSET_PIN PIN=air_valve VALUE=1\nM400\nSET_PIN PIN=shaker VALUE=0\n"
+        "M400\nSET_FAN_SPEED FAN=fan SPEED=0.5\n"
     )

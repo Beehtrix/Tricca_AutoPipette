@@ -36,7 +36,12 @@ from tricca_autopipette.cli import remote_shell as remote_shell_module
 from tricca_autopipette.cli.remote_shell import RemoteTapShell
 from tricca_autopipette.core.pipette_constants import DefaultPaths
 from tricca_autopipette.core.pipette_models import TipState
-from tricca_autopipette.daemon.moonraker_state import AxisConfig, PipetteAxis, PlateAxis
+from tricca_autopipette.daemon.moonraker_state import (
+    AxisConfig,
+    Output,
+    PipetteAxis,
+    PlateAxis,
+)
 from tricca_autopipette.daemon.service import RunStatus
 
 
@@ -841,3 +846,29 @@ class TestPlateCommands:
     def test_plates_not_configured(self, shell: RemoteTapShell) -> None:
         shell.onecmd_plus_hooks("plates")
         assert "No plates configured" in _output(shell)
+
+
+class TestOutputs:
+    """`outputs` and `trigger` by name over the wire (issue #348)."""
+
+    def test_outputs_lists_each_with_type_and_live_state(
+        self, shell: RemoteTapShell, live_control_plane: LiveControlPlane
+    ) -> None:
+        fake = live_control_plane.service.moonraker_state
+        assert isinstance(fake, FakeMoonrakerState)
+        fake.axis_config = AxisConfig(  # type: ignore[misc]
+            outputs=(Output("nitrogen", "output_pin"), Output("fan", "fan_generic"))
+        )
+        fake.output_values = {"nitrogen": 1.0, "fan": 0.4}
+
+        shell.onecmd_plus_hooks("outputs")
+
+        out = _output(shell)
+        assert "nitrogen" in out
+        assert "on" in out
+        assert "fan" in out
+        assert "40%" in out
+
+    def test_outputs_none_configured(self, shell: RemoteTapShell) -> None:
+        shell.onecmd_plus_hooks("outputs")
+        assert "No outputs configured" in _output(shell)

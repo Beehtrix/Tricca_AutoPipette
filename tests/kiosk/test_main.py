@@ -982,6 +982,7 @@ class TestWebSocketStatusBroadcast:
             "klippy_message": "",
             "toolhead": {"position": None, "homed_axes": None},
             "plate_axes": {"positions": {}, "homed": {}},
+            "outputs": {},
             "config_locked": False,
             "homing_invalidated": False,
             "tapd_connected": True,

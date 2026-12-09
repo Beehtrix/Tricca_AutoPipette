@@ -382,9 +382,12 @@ class TestKlipperRestart:
             "result": {"status": {"toolhead": {"homed_axes": ""}}}
         })
 
+        sent_before = len(fake_websocket_client.sent_requests)
+
         fake_websocket_client.trigger_notification("notify_klippy_ready", None)
 
-        assert fake_websocket_client.sent_requests[-1]["method"] == (
+        # Then the config query, which re-discovers outputs (issue #348).
+        assert fake_websocket_client.sent_requests[sent_before]["method"] == (
             "printer.objects.subscribe"
         )
         assert not tracker.is_homed()
