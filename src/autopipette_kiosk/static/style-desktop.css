@@ -13,6 +13,7 @@
 html.desktop-mode {
   --tap: 40px;
   --tap-primary: 48px;
+  --osk-height: 0px; /* no on-screen keyboard on a desktop monitor */
 }
 
 /* ── Shell chrome ── */

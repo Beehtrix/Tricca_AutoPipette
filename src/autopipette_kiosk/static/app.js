@@ -419,6 +419,43 @@ const App = (() => {
     }
   }
 
+  // ── on-screen keyboard (issue #289): the rig's onboard keyboard docks over
+  // the bottom --osk-height of the panel without resizing the page, so while
+  // a text field has focus <html> gets `keyboard-open` (style.css adds that
+  // much bottom space to the page) and the field is scrolled to just above
+  // the keyboard. Focus is the only signal: the keyboard opens on it. ──
+  const TEXT_FIELD = 'input:not([type=checkbox]):not([type=radio]):not([type=button]), textarea';
+
+  function initKeyboardSpace() {
+    const root = document.documentElement;
+    document.addEventListener('focusin', e => {
+      if (!e.target.matches(TEXT_FIELD)) return;
+      root.classList.add('keyboard-open');
+      const page = e.target.closest('.page');
+      if (!page) return;
+      const osk = parseFloat(getComputedStyle(root).getPropertyValue('--osk-height')) || 0;
+      const over = e.target.getBoundingClientRect().bottom - (window.innerHeight - osk - 8);
+      if (over > 0) page.scrollTop += over;
+    });
+    // Tapping a button below the field moves focus on pointerdown; dropping
+    // the space then would shift the button before the click lands, so wait
+    // for the tap to finish.
+    let pressing = false;
+    const close = () => {
+      if (!document.activeElement || !document.activeElement.matches(TEXT_FIELD)) {
+        root.classList.remove('keyboard-open');
+      }
+    };
+    document.addEventListener('pointerdown', () => { pressing = true; }, true);
+    document.addEventListener('pointerup', () => {
+      pressing = false;
+      setTimeout(close); // after the click that follows this pointerup
+    }, true);
+    document.addEventListener('focusout', () => {
+      if (!pressing) setTimeout(close);
+    });
+  }
+
   // ── init ─────────────────────────────────────────────────────────────
   function init() {
     document.getElementById('homeBtn').addEventListener('click', home);
@@ -439,6 +476,7 @@ const App = (() => {
       question: 'Cancel run?', yes: 'Yes, cancel', no: 'Keep running',
       onYes: () => runControl('/run/cancel', 'Cancel sent'),
     });
+    initKeyboardSpace();
     initTabBar();
     connectWS();
   }
