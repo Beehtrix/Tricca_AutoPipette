@@ -15,6 +15,7 @@ reachable here yet.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -121,8 +122,9 @@ def test_folder_navigation_selects_and_checks_nested_protocol(
     expect(page.locator("#selectionName")).to_have_text("examples/transfers/a")
     page.click("#checkBtn")
     expect(page.locator("#findingsList")).to_contain_text("No issues found")
-    page.get_by_role("button", name="Back").click()
-    page.get_by_role("button", name="Back").click()
+    page.get_by_role("button", name="Back to list").click()
+    page.get_by_role("button", name="Back", exact=True).click()
+    page.get_by_role("button", name="Back", exact=True).click()
     expect(page.locator(".protocol-item")).to_have_count(1)
 
 
@@ -262,3 +264,71 @@ def test_load_is_disabled_while_a_run_is_active(
     page.click('.tab-btn[data-page="protocols"]')
 
     expect(page.locator("#loadBtn")).to_be_disabled()
+
+
+def test_list_rows_show_just_the_name(
+    page: Page, live_kiosk_server: LiveKioskServer, protocols_dir: Path
+) -> None:
+    # Issue #285: no two-letter icon, no `.pipette` suffix.
+    (protocols_dir / "a.pipette").write_text("wait 1\n")
+    _open_protocols(page, live_kiosk_server)
+
+    expect(page.locator(".protocol-item")).to_have_text("a")
+    expect(page.locator(".protocol-icon")).to_have_count(0)
+
+
+def test_check_opens_a_panel_in_place_of_the_list(
+    page: Page, live_kiosk_server: LiveKioskServer, protocols_dir: Path
+) -> None:
+    # Issue #285: findings used to squeeze the list.
+    (protocols_dir / "a.pipette").write_text("move_loc missing\n")
+    _open_protocols(page, live_kiosk_server)
+    page.click(".protocol-item")
+
+    page.click("#checkBtn")
+
+    expect(page.locator("#checkPanel")).to_be_visible()
+    expect(page.locator("#checkPanel .finding-item.error")).to_contain_text("missing")
+    expect(page.locator("#protocolList")).to_be_hidden()
+
+    page.get_by_role("button", name="Back to list").click()
+
+    expect(page.locator("#checkPanel")).to_be_hidden()
+    expect(page.locator(".protocol-item.selected")).to_be_visible()
+
+
+def test_load_with_errors_turns_run_into_a_warning(
+    page: Page, live_kiosk_server: LiveKioskServer, protocols_dir: Path
+) -> None:
+    # Issue #285: amber, with the count, still enabled (#88).
+    (protocols_dir / "a.pipette").write_text("move_loc missing\nmove_loc gone\n")
+    _open_protocols(page, live_kiosk_server)
+
+    _load(page)
+
+    run = page.locator("#runBtn")
+    expect(page.locator("#runBtnLabel")).to_have_text("Run anyway: 2 errors")
+    expect(run).to_have_class(re.compile(r"\bbtn-warn\b"))
+    expect(run).to_be_enabled()
+    page.click("#runFindingsBtn")
+    expect(
+        page.locator("#protocolInfoCard .finding-item.error").first
+    ).to_be_in_viewport()
+
+
+def test_one_error_is_singular_and_a_clean_load_clears_the_warning(
+    page: Page, live_kiosk_server: LiveKioskServer, protocols_dir: Path
+) -> None:
+    (protocols_dir / "a.pipette").write_text("move_loc missing\n")
+    (protocols_dir / "b.pipette").write_text("wait 1\n")
+    _open_protocols(page, live_kiosk_server)
+    _load(page)
+    expect(page.locator("#runBtnLabel")).to_have_text("Run anyway: 1 error")
+
+    page.click('.tab-btn[data-page="protocols"]')
+    page.locator(".protocol-item", has_text="b").click()
+    page.click("#loadBtn")
+
+    expect(page.locator("#runBtnLabel")).to_have_text("Run")
+    expect(page.locator("#runBtn")).not_to_have_class(re.compile(r"\bbtn-warn\b"))
+    expect(page.locator("#runFindingsBtn")).to_be_hidden()
