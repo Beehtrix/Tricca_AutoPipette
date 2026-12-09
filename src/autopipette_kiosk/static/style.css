@@ -68,6 +68,7 @@
   --radius: 8px;
   --radius-lg: 10px;
   --gap: 12px;
+  --osk-height: 190px;    /* the rig's docked on-screen keyboard (#289) */
 }
 
 html.theme-dark {
@@ -171,6 +172,9 @@ code { font-family: var(--mono); font-size: 0.9em; }
 }
 .input:focus { outline: none; border: 2px solid var(--accent); }
 .input:disabled { opacity: 0.55; cursor: not-allowed; }
+/* While a field has focus the keyboard covers the bottom of the panel; the
+   page gains that much space so its last field can scroll above it (#289). */
+html.keyboard-open .page.active { padding-bottom: calc(12px + var(--osk-height)); }
 
 .field-label,
 .settings-field label,
