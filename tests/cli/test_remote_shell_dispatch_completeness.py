@@ -77,6 +77,7 @@ _BUILDER_TO_COMMAND: dict[str, str] = {
     "trigger": "trigger",
     "gcode_print": "gcode_print",
     "webcam_url": "webcam",
+    "outputs": "outputs",
     "firmware_restart": "firmware_restart",
     "vol_to_mm": "vol_to_mm",
     "mm_to_vol": "mm_to_vol",

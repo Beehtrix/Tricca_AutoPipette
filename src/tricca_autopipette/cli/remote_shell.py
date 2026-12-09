@@ -39,6 +39,7 @@ from tricca_autopipette.cli.report_tables import (
     build_endstops_table,
     build_liquids_table,
     build_locations_table,
+    build_outputs_table,
     build_plates_table,
     build_system_table,
     build_tipbox_map,
@@ -603,13 +604,26 @@ class RemoteTapShell(Cmd):
 
     @with_argparser(TAPCmdParsers.parser_trigger)  # type: ignore[arg-type]
     def do_trigger(self, args: TriggerArgs) -> None:
-        """Switch an auxiliary trigger (air, shake, ...) on or off.
+        """Set a Klipper output pin on/off, or a fan on/off/0 to 1.
 
-        Channels are the keys of the system config's ``trigger_pins``.
+        Names are those `outputs` lists, or a ``trigger_pins`` alias.
         """
         self._call_and_print(
             self.requests.trigger(args_from_namespace(TriggerArgs, args))
         )
+
+    def do_outputs(self, _: Statement) -> None:
+        """List Klipper's named output pins and fans with their live state."""
+        response = self._send(self.requests.outputs())
+        if response is None:
+            return
+        rows: list[dict[str, Any]] = (self._result_data(response) or {}).get(
+            "outputs"
+        ) or []
+        if rows:
+            self.poutput(build_outputs_table(rows))
+        else:
+            self.poutput(str(as_dict(response.get("result")).get("message", "")))
 
     @with_argparser(TAPCmdParsers.parser_gcode_print)  # type: ignore[arg-type]
     def do_gcode_print(self, args: GcodePrintArgs) -> None:

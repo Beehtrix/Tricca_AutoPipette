@@ -214,6 +214,32 @@ def build_drawer_status_table(plates: list[dict[str, Any]]) -> Table:
     return table
 
 
+def build_outputs_table(outputs: list[dict[str, Any]]) -> Table:
+    """Build a table of Klipper's named outputs and fans (issue #348).
+
+    Args:
+        outputs: ``AutoPipetteService.outputs``'s ``data["outputs"]``.
+
+    Returns:
+        A populated Table: a pin reads on/off, a fan a percentage.
+    """
+    table = Table(title="Outputs", show_header=True)
+    table.add_column("Name", style="cyan")
+    table.add_column("Type")
+    table.add_column("State", justify="right")
+    for row in outputs:
+        value = row["value"]
+        if value is None:
+            state = "—"
+        elif row["kind"] == "fan_generic":
+            state = f"{value:.0%}"
+        else:
+            state = "on" if value else "off"
+        kind = "fan" if row["kind"] == "fan_generic" else "pin"
+        table.add_row(row["name"], kind, state)
+    return table
+
+
 def build_endstops_table(endstops: dict[str, str]) -> Table:
     """Build a table of live endstop trigger states.
 

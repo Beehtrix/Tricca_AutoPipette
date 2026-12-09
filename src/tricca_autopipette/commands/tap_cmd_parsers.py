@@ -555,9 +555,9 @@ class TriggerArgs:
     """Arguments for the ``trigger`` command.
 
     Attributes:
-        channel: Trigger channel, a key of the system config's
-            ``trigger_pins``.
-        state: Desired state (on, off).
+        channel: A Klipper ``[output_pin]``/``[fan_generic]`` name, or a
+            system config ``trigger_pins`` alias for one.
+        state: ``on``, ``off``, or for a fan a fraction 0 to 1.
     """
 
     channel: str
@@ -1183,19 +1183,20 @@ class TAPCmdParsers:
 
     parser_trigger: Cmd2ArgumentParser = Cmd2ArgumentParser(
         description=(
-            "Switch an auxiliary trigger's output pin on or off. Channels "
-            "are the keys of this machine's system config 'trigger_pins'."
+            "Set a Klipper output pin on or off, or a fan on, off or to a "
+            "fraction 0 to 1. Names are those 'outputs' lists, or a system "
+            "config 'trigger_pins' alias."
         )
     )
     parser_trigger.add_argument(
         "channel",
         type=str,
-        help="Trigger channel: a key of the system config's trigger_pins",
+        help="Output or fan name (see 'outputs'), or a trigger_pins alias",
     )
     parser_trigger.add_argument(
         "state",
         type=str,
-        help="Desired state: on, off",
+        help="Desired state: on, off, or 0 to 1 for a fan",
     )
 
     parser_see_calibration: Cmd2ArgumentParser = Cmd2ArgumentParser(

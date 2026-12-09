@@ -137,6 +137,7 @@ _RPC_DISPATCH: dict[str, _RpcCommand] = {
     "util.trigger": _RpcCommand(TriggerArgs, AutoPipetteService.trigger),
     "util.gcode_print": _RpcCommand(GcodePrintArgs, AutoPipetteService.gcode_print),
     "util.webcam_url": _RpcCommand(None, AutoPipetteService.webcam_url),
+    "util.outputs": _RpcCommand(None, AutoPipetteService.outputs),
     "util.vol_to_mm": _RpcCommand(VolToMmArgs, AutoPipetteService.vol_to_mm),
     "calibrate.status": _RpcCommand(None, AutoPipetteService.calibrate_status),
     "calibrate.preview": _RpcCommand(None, AutoPipetteService.calibrate_preview),

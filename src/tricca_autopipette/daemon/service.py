@@ -153,6 +153,33 @@ _NO_PLATES_MSG = "No plates configured in Klipper (no _PLATE_CFG)."
 #: is for -- see validate_protocol's docstring.
 
 
+def _output_value(state: str, *, fan: bool) -> float | None:
+    """Parse a ``trigger`` state: ``on``/``off``, or 0 to 1 for a fan.
+
+    Args:
+        state: The typed state, lower-cased.
+        fan: Whether the output is a ``fan_generic``.
+
+    Returns:
+        The value to send (1/0 for on/off), or None if it isn't valid.
+
+    Example:
+        >>> _output_value("on", fan=False), _output_value("0.5", fan=True)
+        (1, 0.5)
+        >>> _output_value("0.5", fan=False) is None
+        True
+    """
+    if state in ("on", "off"):
+        return 1 if state == "on" else 0
+    if not fan:
+        return None
+    try:
+        value = float(state)
+    except ValueError:
+        return None
+    return value if 0 <= value <= 1 else None
+
+
 def _leading_comment(lines: list[str]) -> str:
     r"""Return a protocol's leading ``#`` comment block, its description.
 
@@ -2811,37 +2838,86 @@ class AutoPipetteService:
 
     @refuse_print_during_run
     def trigger(self, args: TriggerArgs) -> CommandResult:
-        """Switch an auxiliary trigger channel (air, shake, ...) on or off.
+        """Set a Klipper output pin or generic fan (issue #348).
 
-        A channel is valid only if it's a key in this machine's
-        ``system_config.trigger_pins``. Not homed-gated: it drives aux
-        hardware, not the gantry. Fire-and-forget -- no state is tracked.
+        The channel is a discovered output's name (``axis_config.outputs``)
+        or a ``system_config.trigger_pins`` alias for one. A pin takes
+        ``on``/``off``; a fan also takes a fraction 0 to 1. An alias whose
+        target wasn't discovered is driven as a pin, as before discovery.
+        Not homed-gated: it drives aux hardware, not the gantry.
 
         Args:
-            args: Channel name and desired state (on/off).
+            args: Channel name and desired state.
 
         Returns:
-            ``ok=True`` once the ``M400`` + ``SET_PIN`` G-code is queued, or
-            ``ok=False`` naming the valid channels/states.
+            ``ok=True`` once the ``M400`` + ``SET_PIN``/``SET_FAN_SPEED``
+            G-code is queued, or ``ok=False`` naming the valid
+            channels/states.
         """
         channel = args.channel.lower()
         state = args.state.lower()
-        pins = self._autopipette.system_config.trigger_pins
+        aliases = self._autopipette.system_config.trigger_pins
+        outputs = {o.name: o for o in self.axis_config.outputs}
 
-        if channel not in pins:
-            valid = ", ".join(sorted(pins)) or "(none configured)"
+        name = aliases.get(channel, channel)
+        if channel not in aliases and name not in outputs:
+            valid = ", ".join(sorted({*aliases, *outputs})) or "(none configured)"
             return CommandResult(
                 ok=False, message=f"Invalid channel '{channel}'. Valid: {valid}"
             )
-        if state not in ("on", "off"):
+        fan = name in outputs and outputs[name].kind == "fan_generic"
+        value = _output_value(state, fan=fan)
+        if value is None:
+            valid = "off, on, or 0 to 1" if fan else "off, on"
             return CommandResult(
-                ok=False, message=f"Invalid state '{state}'. Valid: off, on"
+                ok=False, message=f"Invalid state '{state}'. Valid: {valid}"
             )
 
         autopipette = self._autopipette
-        autopipette.set_trigger(channel, state)
+        autopipette.set_output(name, value, fan=fan)
         self.output_gcode(autopipette.get_gcode())
         return CommandResult(ok=True, message=f"Trigger '{channel}' {state}")
+
+    def outputs(self) -> CommandResult:
+        """List Klipper's named output pins and generic fans (issue #348).
+
+        Returns:
+            Result with ``data["outputs"]``: per output ``name``, ``kind``
+            (``output_pin``/``fan_generic``) and ``value`` (live state, None
+            while unknown), in Klipper's config order.
+        """
+        state = self.moonraker_state
+        rows = [
+            {
+                "name": o.name,
+                "kind": o.kind,
+                "value": state.output_value(o.name) if state is not None else None,
+            }
+            for o in self.axis_config.outputs
+        ]
+        message = f"{len(rows)} output(s)" if rows else "No outputs configured"
+        return CommandResult(ok=True, message=message, data={"outputs": rows})
+
+    def _outputs_off(self) -> None:
+        """Turn every discovered output and fan off (Cancel, issue #348).
+
+        Sent straight to Klipper, not as a print. A failure is logged, not
+        raised: the cancel itself already went out.
+        """
+        outputs = self.axis_config.outputs
+        if not outputs or self.client is None or not self.client.is_connected():
+            return
+        commands = self._autopipette.gcode_commands
+        script = "".join(
+            commands.set_fan_speed(o.name, 0)
+            if o.kind == "fan_generic"
+            else commands.set_pin(o.name, 0)
+            for o in outputs
+        )
+        try:
+            self.client.send_jsonrpc(self.mrr.printer_gcode_script(script))
+        except Exception:
+            logger.warning("Could not turn the outputs off", exc_info=True)
 
     @refuse_print_during_run
     def gcode_print(self, args: GcodePrintArgs) -> CommandResult:
@@ -4932,6 +5008,7 @@ class AutoPipetteService:
         """
         if not await asyncio.to_thread(self._cancel_before_hand_off):
             await asyncio.to_thread(self.send_cancel)
+        await asyncio.to_thread(self._outputs_off)
         return self._current
 
     def _cancel_before_hand_off(self) -> bool:

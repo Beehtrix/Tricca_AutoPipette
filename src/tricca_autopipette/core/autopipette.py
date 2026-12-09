@@ -33,7 +33,7 @@ import logging
 import math
 from collections import Counter
 from collections.abc import Sequence
-from typing import Literal, NamedTuple
+from typing import NamedTuple
 
 from tricca_autopipette.core.coordinate import Coordinate
 from tricca_autopipette.core.gcode_buffer import GCodeBuffer
@@ -1058,23 +1058,24 @@ class AutoPipette:
         self.logger.debug("SET_SERVO %s: angle=%s", servo, angle)
         self.gcode_buffers.add(self.gcode_commands.set_servo(servo, angle))
 
-    def set_trigger(self, channel: str, state: Literal["on", "off"]) -> None:
-        """Switch an auxiliary trigger channel's output pin on or off.
+    def set_output(self, name: str, value: float, *, fan: bool = False) -> None:
+        """Drive a Klipper output pin or generic fan (``trigger``, issue #348).
 
-        Emits ``M400`` first: ``SET_PIN`` isn't a motion command, so without
-        draining the motion queue the pin could flip while an already-queued
-        move is still physically running. Fire-and-forget -- the last
-        commanded state isn't tracked anywhere.
+        Emits ``M400`` first: ``SET_PIN``/``SET_FAN_SPEED`` aren't motion
+        commands, so without draining the motion queue the output could
+        change while an already-queued move is still physically running.
 
         Args:
-            channel: Channel alias, a key of ``system_config.trigger_pins``.
-            state: ``"on"`` drives the pin to 1, ``"off"`` to 0.
+            name: The ``[output_pin <name>]`` or ``[fan_generic <name>]``.
+            value: 0 or 1 for a pin; 0 to 1 for a fan.
+            fan: True for a ``fan_generic`` (``SET_FAN_SPEED``).
         """
-        pin = self.system_config.trigger_pins[channel]
-        self.logger.debug("SET_PIN %s (%s): %s", pin, channel, state)
+        self.logger.debug("Output %s: %s", name, value)
         self.gcode_buffers.add(self.gcode_commands.wait_for_moves())
         self.gcode_buffers.add(
-            self.gcode_commands.set_pin(pin, 1 if state == "on" else 0)
+            self.gcode_commands.set_fan_speed(name, value)
+            if fan
+            else self.gcode_commands.set_pin(name, value)
         )
 
     def move_pipette_stepper(

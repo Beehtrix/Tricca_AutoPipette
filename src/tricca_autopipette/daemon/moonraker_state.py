@@ -182,6 +182,30 @@ class PipetteAxis:
     position_max: float | None
 
 
+#: Klipper sections the ``trigger`` command drives, and the live field each
+#: reports its state in (issue #348).
+OUTPUT_FIELDS: dict[str, str] = {"output_pin": "value", "fan_generic": "speed"}
+
+
+@dataclass(frozen=True)
+class Output:
+    """A named ``[output_pin <name>]`` or ``[fan_generic <name>]`` (issue #348).
+
+    Attributes:
+        name: The section's name, also its label.
+        kind: ``output_pin`` (on/off, ``SET_PIN``) or ``fan_generic`` (0-1,
+            ``SET_FAN_SPEED``).
+    """
+
+    name: str
+    kind: str
+
+    @property
+    def section(self) -> str:
+        """Klipper's object name, e.g. ``output_pin nitrogen``."""
+        return f"{self.kind} {self.name}"
+
+
 @dataclass(frozen=True)
 class AxisConfig:
     """Read-only description of Klipper's plate and plunger axes.
@@ -195,12 +219,54 @@ class AxisConfig:
             plate; the tip is safe when raw Z <= z_safe. None if absent.
         park_tol: Tolerance (mm) for "at a tip-safe position", or None.
         pipette: The P axis, or None if ``_PIPETTE_CFG`` is absent.
+        outputs: Every named output pin and generic fan, in config order,
+            except ``_``-prefixed ones (issue #348). Read from the same
+            ``configfile.settings`` query, though they aren't axes.
     """
 
     plates: tuple[PlateAxis, ...] = ()
     z_safe: float | None = None
     park_tol: float | None = None
     pipette: PipetteAxis | None = None
+    outputs: tuple[Output, ...] = ()
+
+
+def merge_live_outputs(live: dict[str, dict[str, Any]], status: dict[str, Any]) -> bool:
+    """Merge one status push's output-pin and fan objects into ``live``.
+
+    Shared by :class:`MoonrakerStateTracker` and the kiosk's relay.
+
+    Args:
+        live: Last-known fields per object, updated in place.
+        status: Object name to its updated fields, from one push.
+
+    Returns:
+        True if ``status`` carried any output object.
+    """
+    changed = False
+    for name, fields in status.items():
+        if name.split(" ", 1)[0] in OUTPUT_FIELDS:
+            live.setdefault(name, {}).update(as_dict(fields))
+            changed = True
+    return changed
+
+
+def live_output_values(live: dict[str, dict[str, Any]]) -> dict[str, float]:
+    """Each output's live state, keyed by name: 0/1 for a pin, 0-1 for a fan.
+
+    Args:
+        live: Merged live state (:func:`merge_live_outputs`).
+
+    Returns:
+        Name to value, for every output a push has reported a value for.
+    """
+    values: dict[str, float] = {}
+    for section, fields in live.items():
+        kind, _, name = section.partition(" ")
+        value = fields.get(OUTPUT_FIELDS.get(kind, ""))
+        if isinstance(value, (int, float)):
+            values[name] = float(value)
+    return values
 
 
 def _optional_float(value: Any) -> float | None:  # ruff:ignore[any-type]
@@ -220,7 +286,7 @@ def parse_axis_config(status: dict[str, Any]) -> AxisConfig:
 
     Example:
         >>> parse_axis_config({})
-        AxisConfig(plates=(), z_safe=None, park_tol=None, pipette=None)
+        AxisConfig(plates=(), z_safe=None, park_tol=None, pipette=None, outputs=())
     """
     settings = as_dict(as_dict(status.get("configfile")).get("settings"))
 
@@ -254,11 +320,18 @@ def parse_axis_config(status: dict[str, Any]) -> AxisConfig:
         else None
     )
 
+    outputs = tuple(
+        Output(name, kind)
+        for kind, _, name in (section.partition(" ") for section in settings)
+        if kind in OUTPUT_FIELDS and name and not name.startswith("_")
+    )
+
     return AxisConfig(
         plates=plates,
         z_safe=_optional_float(plate_cfg.get("z_safe")),
         park_tol=_optional_float(plate_cfg.get("park_tol")),
         pipette=pipette,
+        outputs=outputs,
     )
 
 
@@ -339,8 +412,12 @@ class MoonrakerStateTracker:
         the next connection or ``notify_klippy_ready`` subscribes again.
         """
         # Not `request_sub_to_objs`: its allow-list drops `gcode_macro <name>`.
+        objects = dict(SUBSCRIBED_OBJECTS)
+        # Outputs once discovered; `axis_config` subscribes again then.
+        for output in self._axis_config.outputs if self._axis_config else ():
+            objects[output.section] = [OUTPUT_FIELDS[output.kind]]
         request = self.mrr.gen_request(
-            "printer.objects.subscribe", {"objects": SUBSCRIBED_OBJECTS}
+            "printer.objects.subscribe", {"objects": objects}
         )
         try:
             response = self.client.send_jsonrpc(request)
@@ -478,14 +555,29 @@ class MoonrakerStateTracker:
             })
             try:
                 status = self.client.send_jsonrpc(request)["result"]["status"]
-                self._axis_config = parse_axis_config(as_dict(status))
+                config = parse_axis_config(as_dict(status))
             except Exception:
                 logger.warning(
                     "Could not read plate/plunger axis config from Klipper",
                     exc_info=True,
                 )
                 return AxisConfig()
+            self._axis_config = config
+            if config.outputs:
+                self._subscribe()
         return self._axis_config
+
+    def output_value(self, name: str) -> float | None:
+        """Live state of a named output: 0/1 for a pin, 0-1 for a fan.
+
+        Args:
+            name: The output's section name.
+
+        Returns:
+            Klipper's last reported value, or None while unknown (nothing
+            reported yet, or Klipper isn't ready).
+        """
+        return live_output_values(self._live_view).get(name)
 
     def _on_gcode_response(self, params: Any) -> None:  # ruff:ignore[any-type]
         """Remember Klipper's last error line (``!! ...``).
@@ -514,7 +606,8 @@ class MoonrakerStateTracker:
         self._live.clear()
         self._set_klippy_state("ready", "")
         # Handlers run on the client's event loop, which send_jsonrpc waits on.
-        self._spawn(self._subscribe)
+        # Reading axis_config afterwards re-discovers outputs and subscribes them.
+        self._spawn(lambda: (self._subscribe(), self.axis_config))
 
     @property
     def print_state(self) -> str:
@@ -596,6 +689,7 @@ class MoonrakerStateTracker:
             )
 
         merge_live_axes(self._live, status)
+        merge_live_outputs(self._live, status)
 
         webhooks = as_dict(status.get("webhooks"))
         state, message = webhooks.get("state"), webhooks.get("state_message")
