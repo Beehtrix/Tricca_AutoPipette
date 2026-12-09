@@ -463,19 +463,7 @@ html.disconnected #statusPill { opacity: 0.5; filter: grayscale(1); }
 .protocol-folder { width: 100%; justify-content: flex-start; margin-bottom: 6px; }
 .protocol-current-folder { padding: 6px 12px; color: var(--muted); font-family: var(--mono); font-size: var(--text-sm); overflow-wrap: anywhere; }
 
-.protocol-icon {
-  width: 32px; height: 32px;
-  border-radius: 6px;
-  background: var(--surface2);
-  display: flex; align-items: center; justify-content: center;
-  flex-shrink: 0;
-  font-size: var(--text-sm);
-  font-family: var(--mono);
-  color: var(--muted);
-}
-.protocol-item.selected .protocol-icon { color: var(--accent-text); }
 .protocol-name { flex: 1; min-width: 0; font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.protocol-ext { font-size: var(--text-sm); color: var(--muted); font-family: var(--mono); flex-shrink: 0; }
 
 .protocol-action-bar {
   display: flex;
@@ -498,9 +486,9 @@ html.disconnected #statusPill { opacity: 0.5; filter: grayscale(1); }
 }
 .selection-name.placeholder { color: var(--muted); font-weight: 400; }
 
-/* Check findings, under the list and in the Run page's info card */
+/* Check findings, in the panel that replaces the list and in the Run page's info card */
 .findings-list { display: flex; flex-direction: column; gap: 6px; }
-#page-protocols .findings-list:not(:empty) { padding: 8px 12px; }
+#page-protocols .findings-list { flex: 1; overflow-y: auto; padding: 8px 12px; }
 .finding-item {
   display: flex;
   gap: 8px;

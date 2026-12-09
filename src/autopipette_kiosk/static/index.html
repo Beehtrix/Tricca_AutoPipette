@@ -127,18 +127,24 @@ STOP<span class="stop-sub">unavailable</span>
 
     <!-- Protocols page: pick a protocol, Check it, Load it onto the Run page -->
     <div class="page" id="page-protocols">
-      <div class="protocol-panel">
+      <div class="protocol-panel" id="protocolPanel">
         <div class="panel-header">Protocols</div>
         <div class="protocol-list" id="protocolList">
           <div class="empty-state">Loading protocols…</div>
         </div>
+      </div>
+      <!-- Check results take the list's place (issue #285) -->
+      <div class="protocol-panel" id="checkPanel" hidden>
+        <div class="panel-header">
+          <button class="btn btn-secondary" id="checkBackBtn"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>Back to list</button>
+        </div>
+        <div class="findings-list" id="findingsList"></div>
       </div>
       <div class="protocol-action-bar">
         <div class="selection-name placeholder" id="selectionName">Select a protocol</div>
         <button class="btn btn-secondary" id="checkBtn" disabled>Check</button>
         <button class="btn btn-primary" id="loadBtn" disabled>Load</button>
       </div>
-      <div class="findings-list" id="findingsList"></div>
     </div>
 
     <!-- Run page: the loaded protocol, its status and the run controls -->
@@ -176,6 +182,7 @@ STOP<span class="stop-sub">unavailable</span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path id="runBtnIcon" d="M8 5v14l11-7z"/></svg>
               <span id="runBtnLabel">Run</span>
             </button>
+            <button class="btn btn-secondary btn-lg" id="runFindingsBtn" hidden>Errors</button>
             <button class="btn btn-secondary btn-lg" id="cancelBtn" disabled>Cancel</button>
           </div>
           <div class="run-control-feedback" id="runFeedback" role="status"></div>
